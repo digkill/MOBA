@@ -1,0 +1,112 @@
+[gd_scene format=3 uid="uid://bu6qpfcdgvg0h"]
+
+[ext_resource type="Script" uid="uid://utwd5xv4mby" path="res://scripts/core/GameScene.cs" id="1"]
+[ext_resource type="PackedScene" uid="uid://dtcg1ky7mu7on" path="res://assets/playground/map.glb" id="2"]
+[ext_resource type="Script" uid="uid://cxnlcwl3j3ldx" path="res://scripts/camera/GameCamera.cs" id="3"]
+[ext_resource type="Script" uid="uid://wjvyrfvsqba8" path="res://scripts/map/MapManager.cs" id="4"]
+[ext_resource type="PackedScene" path="res://assets/tower/TowerRadiantBaseAnim.glb" id="5"]
+[ext_resource type="Script" uid="uid://bg0ervlq7mp34" path="res://scripts/props/AutoPlayImportedAnimation.cs" id="6"]
+
+[node name="Game" type="Node3D" unique_id=1176956841]
+script = ExtResource("1")
+
+[node name="DireSpawn" type="Marker3D" parent="." unique_id=1751859234]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -154.13579, 0, 163.65456)
+
+[node name="MapModel" parent="." unique_id=2036717143 instance=ExtResource("2")]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 0.0012710094, -0.0015016645, -0.00069350004)
+
+[node name="MapManager" type="Node3D" parent="." unique_id=2131613223]
+script = ExtResource("4")
+SpawnTowersAndBases = true
+
+[node name="GameCamera" type="Camera3D" parent="." unique_id=1086422288]
+transform = Transform3D(1, 0, 0, 0, 0.8660253, 0.50000024, 0, -0.50000024, 0.8660253, -133.8558, 35, 151.01169)
+script = ExtResource("3")
+
+[node name="Heroes" type="Node3D" parent="." unique_id=556945026]
+
+[node name="Creeps" type="Node3D" parent="." unique_id=61562317]
+
+[node name="Projectiles" type="Node3D" parent="." unique_id=972458796]
+
+[node name="RadiantSpawn" type="Marker3D" parent="." unique_id=343653813]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 184.81783, 0, -177.73943)
+
+[node name="RadiantBase" type="Marker3D" parent="." unique_id=343653814]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 164.81783, 0, -157.73943)
+
+[node name="DireBase" type="Marker3D" parent="." unique_id=1751859235]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -134.13579, 0, 143.65456)
+
+[node name="TowerDireCenterBase" type="Marker3D" parent="." unique_id=1548896679]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, -93.30262, -0.0015016645, 101.553055)
+
+[node name="TowerDireRightBase" type="Marker3D" parent="." unique_id=2135620559]
+transform = Transform3D(10000, 0, 0, 0, 10000, 0, 0, 0, 10000, -139.87132, 0, 73.04614)
+
+[node name="TowerDireLeftBase" type="Marker3D" parent="." unique_id=1452010383]
+transform = Transform3D(1000000, 0, 0, 0, 1000000, 0, 0, 0, 1000000, -66.66612, 0, 146.1762)
+
+[node name="TowerRadiantRightBase" type="Marker3D" parent="." unique_id=375591373]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 93.32857, -0.0015016645, -160.0634)
+
+[node name="TowerRadiantCenterBase" type="Marker3D" parent="." unique_id=479716716]
+transform = Transform3D(10000, 0, 0, 0, 10000, 0, 0, 0, 10000, 116.98302, 0, -112.55572)
+
+[node name="TowerRadiantLeftBase" type="Marker3D" parent="." unique_id=525302413]
+transform = Transform3D(1000000, 0, 0, 0, 1000000, 0, 0, 0, 1000000, 167.87001, 0, -87.24013)
+
+[node name="TowerRadiantLeftMiddle" type="Marker3D" parent="." unique_id=1030448913]
+transform = Transform3D(1000000000000, 0, 0, 0, 1000000000000, 0, 0, 0, 1000000000000, 167.87, 0, -30.204956)
+
+[node name="TowerRadiantLeftTop" type="Marker3D" parent="." unique_id=73062395]
+transform = Transform3D(1000000000000, 0, 0, 0, 1000000000000, 0, 0, 0, 1000000000000, 171.54309, 0, 71.56985)
+
+[node name="TowerRadiantCenterMiddle" type="Marker3D" parent="." unique_id=2110529319]
+transform = Transform3D(10000, 0, 0, 0, 10000, 0, 0, 0, 10000, 79.84886, 0, -79.618774)
+
+[node name="TowerRadiantCenterTop" type="Marker3D" parent="." unique_id=1987937221]
+transform = Transform3D(10000, 0, 0, 0, 10000, 0, 0, 0, 10000, 52.747993, 0, -35.536938)
+
+[node name="TowerRadiantRightMiddle" type="Marker3D" parent="." unique_id=57933848]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 35.92211, -0.0015016645, -161.87653)
+
+[node name="TowerRadiantRightTop" type="Marker3D" parent="." unique_id=564813252]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, -60.95369, -0.0015016645, -161.87653)
+
+[node name="TowerDireCenterMiddle" type="Marker3D" parent="." unique_id=1257185482]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, -50.55372, -0.0015016645, 67.39621)
+
+[node name="TowerDireRightMiddle" type="Marker3D" parent="." unique_id=882243368]
+transform = Transform3D(10000, 0, 0, 0, 10000, 0, 0, 0, 10000, -139.87132, 0, 14.819443)
+
+[node name="TowerDireCenterTop" type="Marker3D" parent="." unique_id=793817906]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, -17.792992, -0.0015016645, 15.767502)
+
+[node name="TowerDireRightTop" type="Marker3D" parent="." unique_id=2111905839]
+transform = Transform3D(10000, 0, 0, 0, 10000, 0, 0, 0, 10000, -139.87132, 0, -83.48517)
+
+[node name="TowerDireLeftTop" type="Marker3D" parent="." unique_id=147116593]
+transform = Transform3D(1000000, 0, 0, 0, 1000000, 0, 0, 0, 1000000, 91.29326, 0, 147.94972)
+
+[node name="RadiantBaseTowerRight" parent="." unique_id=1581672375 instance=ExtResource("5")]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 93.32857, -0.0015016645, -160.0634)
+script = ExtResource("6")
+PreferredAnimation = "Action.001"
+PreferredAnimations = "Action,Action.001"
+PlayAllAnimations = false
+
+[node name="RadiantBaseTowerCenter" parent="." unique_id=190947943 instance=ExtResource("5")]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 116.98302, 0, -112.55572)
+script = ExtResource("6")
+PreferredAnimation = "Action.001"
+PreferredAnimations = "Action,Action.001"
+PlayAllAnimations = false
+
+[node name="RadiantBaseTowerLeft" parent="." unique_id=1391185114 instance=ExtResource("5")]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 167.87001, 0, -87.24013)
+script = ExtResource("6")
+PreferredAnimation = "Action.001"
+PreferredAnimations = "Action,Action.001"
+PlayAllAnimations = false

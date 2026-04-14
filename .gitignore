@@ -1,0 +1,56 @@
+# ── Godot 4 ─────────────────────────────────────────
+.godot/
+
+# Экспорт (APK, пакеты и т.д.; пресеты обычно коммитят отдельно при необходимости)
+/android/
+/ios/
+export/
+export_debug/
+export_release/
+
+# Устаревшее (Godot 3); оставлено на случай миграции
+.import/
+.mono/
+
+# ── C# / .NET ───────────────────────────────────────
+bin/
+obj/
+[Bb]in/
+[Oo]bj/
+out/
+*.user
+*.userosscache
+*.suo
+*.rsuser
+*.DotSettings.user
+project.lock.json
+artifacts/
+TestResults/
+*.coverage
+*.coveragexml
+
+# NuGet (локальный кэш рядом с решением)
+packages/
+*.nupkg
+
+# ── IDE / редакторы ─────────────────────────────────
+.vs/
+.idea/
+*.sln.docstates
+*.VC.db
+*.VC.VC.opendb
+
+# ── OS ──────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ── Прочее ───────────────────────────────────────────
+*.log
+*.tmp
+*.bak
+*~
+mono_crash.*.json

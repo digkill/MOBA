@@ -1,0 +1,4 @@
+{
+  "dotnet.debug.justMyCode": true,
+  "csharp.debug.justMyCode": true
+}

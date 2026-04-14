@@ -1,0 +1,16 @@
+<Project Sdk="Godot.NET.Sdk/4.6.1">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>AetherSurge</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!--
+    Use Godot.NET.Sdk default output: .godot/mono/temp/bin and .godot/mono/temp/obj.
+    Do not override BaseOutputPath / BaseIntermediateOutputPath: splitting bin/obj to the
+    project root while Godot still resolves res://.godot/mono/temp/... breaks debugging
+    and can leave stale paths to Godot.SourceGenerators outputs.
+  -->
+</Project>
