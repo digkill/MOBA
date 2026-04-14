@@ -159,6 +159,7 @@ public partial class GameScene : Node3D
 		_playerHero = CreateHero(PlayerTeam, true);
 		heroesRoot.AddChild(_playerHero);
 		_playerHero.GlobalPosition = playerSpawn + new Vector3(5, 0, 5);
+        _playerHero.CallDeferred(nameof(HeroController.SetToMaxLevel));
 
 		for (int i = 0; i < 4; i++)
 		{
@@ -613,11 +614,11 @@ public partial class GameScene : Node3D
 	// ─────────────────── Hero factory ───────────────────
 
 	static readonly HeroDefinition DefaultHeroDef = MountainDwarfTrollDef.Create();
-	static readonly HeroDefinition NightArcherHeroDef = NightArcherDef.Create();
+	static readonly HeroDefinition PlayerHeroDef = MagmaLordDef.Create();
 
 	HeroController CreateHero(Team team, bool isPlayer)
 	{
-		return CreateHeroFromDefinition(isPlayer ? NightArcherHeroDef : DefaultHeroDef, team, isPlayer);
+		return CreateHeroFromDefinition(isPlayer ? PlayerHeroDef : DefaultHeroDef, team, isPlayer);
 	}
 
 	HeroController CreateHeroFromDefinition(HeroDefinition def, Team team, bool isPlayer)
@@ -696,6 +697,44 @@ public partial class GameScene : Node3D
                 abilities.AddChild(new GustAbility { Name = "Gust" });
                 abilities.AddChild(new MultishotAbility { Name = "Multishot" });
                 abilities.AddChild(new MarksmanshipAbility { Name = "Marksmanship" });
+                break;
+            case "magma_lord":
+                abilities.AddChild(new NecromasteryPassive { Name = "Necromastery" });
+                abilities.AddChild(new PresenceOfTheDarkLordPassive { Name = "PresenceOfTheDarkLord" });
+                abilities.AddChild(new ShadowrazeAbility
+                {
+                    Name = "ShadowrazeNear",
+                    AbilityName = "Shadowraze Near",
+                    Description = "Опустошает участок земли прямо перед героем на ближней дистанции.",
+                    DistanceFromCaster = 7.25f,
+                    ManaCost = 75f,
+                    Cooldown = 10f,
+                    Color = new Color(1f, 0.42f, 0.14f, 1f),
+                    Icon = HudIconFactory.CreateAbilityIcon("raze_near")
+                });
+                abilities.AddChild(new ShadowrazeAbility
+                {
+                    Name = "ShadowrazeMedium",
+                    AbilityName = "Shadowraze Mid",
+                    Description = "Опустошает участок земли перед героем на средней дистанции.",
+                    DistanceFromCaster = 12.0f,
+                    ManaCost = 75f,
+                    Cooldown = 10f,
+                    Color = new Color(1f, 0.56f, 0.18f, 1f),
+                    Icon = HudIconFactory.CreateAbilityIcon("raze_mid")
+                });
+                abilities.AddChild(new ShadowrazeAbility
+                {
+                    Name = "ShadowrazeFar",
+                    AbilityName = "Shadowraze Far",
+                    Description = "Опустошает участок земли перед героем на дальней дистанции.",
+                    DistanceFromCaster = 16.75f,
+                    ManaCost = 75f,
+                    Cooldown = 10f,
+                    Color = new Color(1f, 0.68f, 0.22f, 1f),
+                    Icon = HudIconFactory.CreateAbilityIcon("raze_far")
+                });
+                abilities.AddChild(new RequiemOfSoulsAbility { Name = "RequiemOfSouls" });
                 break;
             default:
                 abilities.AddChild(new RagingCleaveAbility { Name = "RagingCleave" });

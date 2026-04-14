@@ -1,2 +1,18 @@
-# Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+*.cs text diff=csharp
+*.csproj text
+*.sln text merge=union
+*.godot text
+*.tscn text
+*.tres text
+*.gd text
+*.uid text
+*.import text
+*.svg text
+*.json text
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.wav binary
+*.ogg binary

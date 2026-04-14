@@ -30,11 +30,23 @@ public partial class CombatEntity : CharacterBody3D
     float _physicsDelta;
     Vector3 _navAvoidanceMoveFacing = Vector3.Zero;
     readonly Dictionary<string, SpeedModifier> _speedModifiers = new();
+    readonly Dictionary<string, ValueModifier> _armorModifiers = new();
+    readonly Dictionary<string, ValueModifier> _magicResistanceModifiers = new();
     readonly Dictionary<string, VisibleStatusEffectState> _visibleStatusEffects = new();
     readonly Dictionary<string, Node3D> _statusEffectVisuals = new();
     int _speedModifierVersion;
+    int _armorModifierVersion;
+    int _magicResistanceModifierVersion;
+    int _fearVersion;
+    double _fearExpiresAt;
+    Vector3 _fearOrigin;
     static readonly Dictionary<string, PackedScene?> StatusEffectSceneCache = new();
+    static readonly Dictionary<string, Texture2D?> StatusEffectTextureCache = new();
+    const string TowerFrostDebuffId = "radiant_base_frost_tower";
     const string FrostStatusVisualPath = "res://assets/projectile/ice_projectile.glb";
+    const string TowerFrostStatusVisualPath = "res://assets/effects/Frozen Effect.gltf";
+    const string TowerFrostBaseTexturePath = "res://assets/effects/textures/frozen.comb.png";
+    const string TowerFrostEmissionTexturePath = "res://assets/effects/textures/frozen.png";
 
     sealed class SpeedModifier
     {
@@ -49,6 +61,12 @@ public partial class CombatEntity : CharacterBody3D
         public Color Color { get; init; } = Colors.White;
         public bool IsDebuff { get; init; }
         public double ExpiresAt { get; init; }
+    }
+
+    sealed class ValueModifier
+    {
+        public float Value { get; init; }
+        public int Version { get; init; }
     }
 
     public readonly struct VisibleStatusEffect
@@ -71,6 +89,7 @@ public partial class CombatEntity : CharacterBody3D
 
     public float EffectiveMoveSpeed => MoveSpeed * GetMoveSpeedMultiplier();
     public float EffectiveAttackSpeed => AttackSpeed * GetAttackSpeedMultiplier();
+    public bool IsFeared => _fearExpiresAt > (Time.GetTicksMsec() / 1000.0);
 
     [Signal] public delegate void HealthChangedEventHandler(float current, float max);
     [Signal] public delegate void ManaChangedEventHandler(float current, float max);
@@ -269,6 +288,117 @@ public partial class CombatEntity : CharacterBody3D
                 ClearVisibleStatusEffect(sourceKey);
             }
         };
+    }
+
+    public void ApplyTimedArmorModifier(string sourceKey, float armorDelta, float duration, string? label = null, Color? color = null)
+    {
+        if (string.IsNullOrWhiteSpace(sourceKey) || duration <= 0f || Mathf.IsZeroApprox(armorDelta))
+            return;
+
+        if (_armorModifiers.TryGetValue(sourceKey, out var existing))
+            Armor -= existing.Value;
+
+        int version = ++_armorModifierVersion;
+        Armor += armorDelta;
+        _armorModifiers[sourceKey] = new ValueModifier
+        {
+            Value = armorDelta,
+            Version = version
+        };
+
+        bool isDebuff = armorDelta < 0f;
+        SetVisibleStatusEffect(
+            sourceKey,
+            label ?? (isDebuff ? "ARMOR DOWN" : "ARMOR UP"),
+            color ?? (isDebuff ? new Color(0.72f, 0.92f, 1f, 1f) : new Color(0.92f, 0.90f, 0.72f, 1f)),
+            isDebuff,
+            duration);
+
+        var tree = GetTree();
+        if (tree == null)
+            return;
+
+        tree.CreateTimer(duration).Timeout += () =>
+        {
+            if (!_armorModifiers.TryGetValue(sourceKey, out var modifier) || modifier.Version != version)
+                return;
+
+            Armor -= modifier.Value;
+            _armorModifiers.Remove(sourceKey);
+            ClearVisibleStatusEffect(sourceKey);
+        };
+    }
+
+    public void ApplyTimedMagicResistanceModifier(string sourceKey, float resistanceDelta, float duration, string? label = null, Color? color = null)
+    {
+        if (string.IsNullOrWhiteSpace(sourceKey) || duration <= 0f || Mathf.IsZeroApprox(resistanceDelta))
+            return;
+
+        if (_magicResistanceModifiers.TryGetValue(sourceKey, out var existing))
+            MagicResistance = Mathf.Clamp(MagicResistance - existing.Value, -0.95f, 0.95f);
+
+        int version = ++_magicResistanceModifierVersion;
+        MagicResistance = Mathf.Clamp(MagicResistance + resistanceDelta, -0.95f, 0.95f);
+        _magicResistanceModifiers[sourceKey] = new ValueModifier
+        {
+            Value = resistanceDelta,
+            Version = version
+        };
+
+        bool isDebuff = resistanceDelta < 0f;
+        SetVisibleStatusEffect(
+            sourceKey,
+            label ?? (isDebuff ? "MAG RES DOWN" : "MAG RES UP"),
+            color ?? (isDebuff ? new Color(0.92f, 0.48f, 0.90f, 1f) : new Color(0.78f, 0.88f, 1f, 1f)),
+            isDebuff,
+            duration);
+
+        var tree = GetTree();
+        if (tree == null)
+            return;
+
+        tree.CreateTimer(duration).Timeout += () =>
+        {
+            if (!_magicResistanceModifiers.TryGetValue(sourceKey, out var modifier) || modifier.Version != version)
+                return;
+
+            MagicResistance = Mathf.Clamp(MagicResistance - modifier.Value, -0.95f, 0.95f);
+            _magicResistanceModifiers.Remove(sourceKey);
+            ClearVisibleStatusEffect(sourceKey);
+        };
+    }
+
+    public void ApplyTimedFear(string sourceKey, Vector3 fearOrigin, float duration, string label = "FEAR")
+    {
+        if (string.IsNullOrWhiteSpace(sourceKey) || duration <= 0f)
+            return;
+
+        int version = ++_fearVersion;
+        _fearOrigin = fearOrigin;
+        _fearExpiresAt = (Time.GetTicksMsec() / 1000.0) + duration;
+        SetVisibleStatusEffect(sourceKey, label, new Color(1f, 0.50f, 0.32f, 1f), true, duration);
+
+        var tree = GetTree();
+        if (tree == null)
+            return;
+
+        tree.CreateTimer(duration).Timeout += () =>
+        {
+            if (_fearVersion != version)
+                return;
+
+            _fearExpiresAt = 0f;
+            ClearVisibleStatusEffect(sourceKey);
+        };
+    }
+
+    public Vector3 GetFearDirection(Vector3 currentPosition)
+    {
+        Vector3 direction = currentPosition - _fearOrigin;
+        direction.Y = 0f;
+        if (direction.LengthSquared() < 0.001f)
+            return Vector3.Forward;
+        return direction.Normalized();
     }
 
     public VisibleStatusEffect[] GetVisibleStatusEffects(bool debuffsOnly = false)
@@ -581,14 +711,26 @@ public partial class CombatEntity : CharacterBody3D
             return;
 
         string key = id.ToLowerInvariant();
-        if (!key.Contains("frost"))
+        Node3D? effect = null;
+        if (key == TowerFrostDebuffId)
+            effect = CreateTowerFrostStatusEffect(id);
+        else if (key.Contains("frost"))
+            effect = CreateGenericFrostStatusEffect(id);
+
+        if (effect == null)
             return;
 
+        AddChild(effect);
+        _statusEffectVisuals[id] = effect;
+    }
+
+    Node3D? CreateGenericFrostStatusEffect(string id)
+    {
         var scene = LoadStatusEffectScene(FrostStatusVisualPath);
         if (scene == null)
-            return;
+            return null;
 
-        var effect = new FrostDebuffEffect3D
+        return new FrostDebuffEffect3D
         {
             Name = $"StatusFx_{id}",
             VisualScene = scene,
@@ -599,9 +741,31 @@ public partial class CombatEntity : CharacterBody3D
             RotationSpeedDegrees = 110f,
             BobAmplitude = 0.18f
         };
+    }
 
-        AddChild(effect);
-        _statusEffectVisuals[id] = effect;
+    Node3D? CreateTowerFrostStatusEffect(string id)
+    {
+        var scene = LoadStatusEffectScene(TowerFrostStatusVisualPath);
+        if (scene == null)
+            return null;
+
+        var root = new Node3D
+        {
+            Name = $"StatusFx_{id}"
+        };
+
+        var instance = scene.Instantiate();
+        root.AddChild(instance);
+
+        float height = GetApproximateBodyHeight();
+        float radius = GetApproximateBodyRadius();
+        root.Position = new Vector3(0f, height * 0.28f, 0f);
+        root.Scale = Vector3.One * Mathf.Clamp(radius * 1.15f, 0.9f, 1.35f);
+
+        ForceVisibleRecursive(instance);
+        ApplyTowerFrostTexturesRecursive(instance);
+        PlayImportedAnimationsRecursive(instance);
+        return root;
     }
 
     static PackedScene? LoadStatusEffectScene(string path)
@@ -613,6 +777,17 @@ public partial class CombatEntity : CharacterBody3D
         }
 
         return scene;
+    }
+
+    static Texture2D? LoadStatusEffectTexture(string path)
+    {
+        if (!StatusEffectTextureCache.TryGetValue(path, out var texture))
+        {
+            texture = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+            StatusEffectTextureCache[path] = texture;
+        }
+
+        return texture;
     }
 
     float GetApproximateBodyRadius()
@@ -653,5 +828,80 @@ public partial class CombatEntity : CharacterBody3D
         }
 
         return 2.0f;
+    }
+
+    static void ForceVisibleRecursive(Node node)
+    {
+        if (node is Node3D node3D)
+            node3D.Visible = true;
+
+        foreach (Node child in node.GetChildren())
+            ForceVisibleRecursive(child);
+    }
+
+    static void ApplyTowerFrostTexturesRecursive(Node root)
+    {
+        if (root is MeshInstance3D meshInstance)
+            ApplyTowerFrostTextures(meshInstance);
+
+        foreach (Node child in root.GetChildren())
+            ApplyTowerFrostTexturesRecursive(child);
+    }
+
+    static void ApplyTowerFrostTextures(MeshInstance3D meshInstance)
+    {
+        var baseTexture = LoadStatusEffectTexture(TowerFrostBaseTexturePath);
+        var emissionTexture = LoadStatusEffectTexture(TowerFrostEmissionTexturePath);
+        if (baseTexture == null && emissionTexture == null)
+            return;
+
+        int surfaceCount = meshInstance.GetSurfaceOverrideMaterialCount();
+        if (surfaceCount == 0 && meshInstance.Mesh != null)
+            surfaceCount = meshInstance.Mesh.GetSurfaceCount();
+
+        for (int i = 0; i < surfaceCount; i++)
+        {
+            var baseMaterial = meshInstance.GetActiveMaterial(i) as BaseMaterial3D;
+            var material = (baseMaterial?.Duplicate() as StandardMaterial3D) ?? new StandardMaterial3D();
+
+            if (baseTexture != null)
+                material.AlbedoTexture = baseTexture;
+
+            if (emissionTexture != null)
+            {
+                material.EmissionEnabled = true;
+                material.EmissionTexture = emissionTexture;
+                material.Emission = new Color(0.45f, 0.75f, 1f, 1f);
+                material.EmissionEnergyMultiplier = 0.75f;
+            }
+
+            material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+            material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+            material.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+            meshInstance.SetSurfaceOverrideMaterial(i, material);
+        }
+    }
+
+    static void PlayImportedAnimationsRecursive(Node root)
+    {
+        if (root is AnimationPlayer player)
+        {
+            string[] animationList = player.GetAnimationList();
+            foreach (string animationName in animationList)
+            {
+                var animation = player.GetAnimation(animationName);
+                if (animation != null)
+                    animation.LoopMode = Animation.LoopModeEnum.Linear;
+            }
+
+            if (animationList.Length > 0)
+            {
+                player.Play(animationList[0]);
+                player.Advance(0);
+            }
+        }
+
+        foreach (Node child in root.GetChildren())
+            PlayImportedAnimationsRecursive(child);
     }
 }

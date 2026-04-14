@@ -21,6 +21,8 @@ namespace AetherSurge.Camera;
 /// </summary>
 public partial class GameCamera : Camera3D
 {
+	public static GameCamera? Instance { get; private set; }
+
 	// ── Tuning knobs (match Dota 2 defaults) ──
 	[Export] public float BasePanSpeed { get; set; } = 45f;
 	[Export] public float EdgePanZone { get; set; } = 22f;
@@ -53,6 +55,10 @@ public partial class GameCamera : Camera3D
 	Node3D? _heroTarget;
 	double _lastF1Time;
 	const double DoubleTapWindow = 0.35;
+	float _shakeTimeRemaining;
+	float _shakeStrength;
+	Vector3 _shakeOffset;
+	float _lastProcessDelta;
 
 	// Used to detect if edge pan is blocked by UI (minimap area, HUD)
 	Rect2 _minimapRect;
@@ -60,6 +66,7 @@ public partial class GameCamera : Camera3D
 
 	public override void _Ready()
 	{
+		Instance = this;
 		Current = true;
 		Near = 0.05f;
 		Far = 2500f;
@@ -74,6 +81,7 @@ public partial class GameCamera : Camera3D
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
+		_lastProcessDelta = dt;
 
 		// Zoom smoothing
 		_currentHeight = Mathf.Lerp(_currentHeight, _targetHeight, ZoomSmoothing * dt);
@@ -119,6 +127,12 @@ public partial class GameCamera : Camera3D
 
 		ClampPivot();
 		ApplyTransform();
+	}
+
+	public override void _ExitTree()
+	{
+		if (Instance == this)
+			Instance = null;
 	}
 
 	public override void _UnhandledInput(InputEvent @event)
@@ -301,8 +315,26 @@ public partial class GameCamera : Camera3D
 			_currentHeight * Mathf.Sin(pitch),
 			Mathf.Cos(yaw) * planarDistance
 		);
-		GlobalPosition = _pivot + offset;
+		UpdateShakeOffset();
+		GlobalPosition = _pivot + offset + _shakeOffset;
 		LookAt(_pivot, Vector3.Up);
+	}
+
+	void UpdateShakeOffset()
+	{
+		if (_shakeTimeRemaining <= 0f || _shakeStrength <= 0f)
+		{
+			_shakeOffset = Vector3.Zero;
+			return;
+		}
+
+		_shakeTimeRemaining = Mathf.Max(0f, _shakeTimeRemaining - _lastProcessDelta);
+		float falloff = Mathf.Clamp(_shakeTimeRemaining, 0f, 1f);
+		float magnitude = _shakeStrength * falloff;
+		_shakeOffset = new Vector3(
+			(float)GD.RandRange(-magnitude, magnitude),
+			(float)GD.RandRange(-magnitude * 0.5f, magnitude * 0.5f),
+			(float)GD.RandRange(-magnitude, magnitude));
 	}
 
 	Vector3 GetGroundForward()
@@ -378,6 +410,21 @@ public partial class GameCamera : Camera3D
 
 	public void SetMinimapScreenRect(Rect2 rect) => _minimapRect = rect;
 	public void SetEdgePanEnabled(bool enabled) => _edgePanEnabled = enabled;
+	public void TriggerScreenShake(float strength = 0.6f, float duration = 0.35f)
+	{
+		_shakeStrength = Mathf.Max(_shakeStrength, strength);
+		_shakeTimeRemaining = Mathf.Max(_shakeTimeRemaining, duration);
+	}
+
+	public void TriggerScreenShakeAt(Vector3 worldPosition, float maxStrength = 1.2f, float duration = 0.4f, float maxDistance = 48f)
+	{
+		float distance = GlobalPosition.DistanceTo(worldPosition);
+		float falloff = 1f - Mathf.Clamp(distance / Mathf.Max(1f, maxDistance), 0f, 1f);
+		if (falloff <= 0f)
+			return;
+
+		TriggerScreenShake(maxStrength * falloff, duration);
+	}
 
 	public Vector3 GetPivot() => _pivot;
 	public float GetCurrentHeight() => _currentHeight;

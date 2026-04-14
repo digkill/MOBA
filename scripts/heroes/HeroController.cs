@@ -15,6 +15,7 @@ public partial class HeroController : CombatEntity
     public float CurrentXp { get; private set; }
     public float Gold { get; private set; }
     public int AbilityPoints { get; private set; } = 1;
+    public int SoulCount { get; private set; }
     public float HpRegen { get; private set; }
     public float ManaRegen { get; private set; }
 
@@ -52,6 +53,10 @@ public partial class HeroController : CombatEntity
     const float JumpVelocityPower = 8.6f;
     const float JumpFastFallAcceleration = 34f;
     const float JumpCooldown = 0.4f;
+    const float MagmaBurrowJumpDistanceMoving = 3.25f;
+    const float MagmaBurrowJumpDistanceStanding = 1.6f;
+    const float MagmaBurrowJumpDuration = 0.36f;
+    const string MagmaFloorVfxPath = "res://assets/units/heroes/Magma Lord/Magma Lava floor VFX - Animated.gltf";
 
     float _moveStuckTimer;
     float _activeMoveSpeedBurst;
@@ -60,6 +65,8 @@ public partial class HeroController : CombatEntity
     bool _jumpVisualActive;
     bool _wasGrounded = true;
     int _silenceVersion;
+    bool _magmaBurrowJumpActive;
+    static PackedScene? _magmaFloorVfxScene;
 
     static readonly Dictionary<string, PackedScene?> ProjectileSceneCache = new();
 
@@ -99,6 +106,14 @@ public partial class HeroController : CombatEntity
         SetupSounds();
 
         GameManager.Instance?.RegisterEntity(this);
+    }
+
+    public void SetToMaxLevel()
+    {
+        if (Level >= GameConfig.MaxHeroLevel)
+            return;
+
+        AddXp(GameConfig.GetXpForLevel(GameConfig.MaxHeroLevel));
     }
 
     void SetupModelAndAnimations()
@@ -190,6 +205,11 @@ public partial class HeroController : CombatEntity
             return false;
         if (!IsOnFloor())
             return false;
+        if (_magmaBurrowJumpActive)
+            return false;
+
+        if (Definition?.HeroId == "magma_lord")
+            return TryMagmaBurrowJump();
 
         Vector3 v = Velocity;
         v.Y = JumpVelocityPower;
@@ -200,6 +220,80 @@ public partial class HeroController : CombatEntity
         if (_animController?.CanPlay(HeroAnimState.Jump) == true)
             _animController.Play(HeroAnimState.Jump, true);
         SpawnJumpDust(false);
+        return true;
+    }
+
+    public void AddSouls(int amount)
+    {
+        if (amount <= 0)
+            return;
+
+        int maxSouls = Definition?.HeroId == "magma_lord" ? 20 : 0;
+        if (maxSouls <= 0)
+            return;
+
+        SoulCount = Mathf.Clamp(SoulCount + amount, 0, maxSouls);
+        SetPersistentVisibleStatusEffect(
+            "magma_lord_necromastery",
+            $"SOULS {SoulCount}",
+            new Color(1f, 0.58f, 0.22f, 1f),
+            false);
+    }
+
+    public void LoseSoulsOnDeath()
+    {
+        if (SoulCount <= 0)
+            return;
+
+        SoulCount /= 2;
+        if (SoulCount > 0)
+        {
+            SetPersistentVisibleStatusEffect(
+                "magma_lord_necromastery",
+                $"SOULS {SoulCount}",
+                new Color(1f, 0.58f, 0.22f, 1f),
+                false);
+        }
+        else
+        {
+            RemoveVisibleStatusEffect("magma_lord_necromastery");
+        }
+    }
+
+    bool TryMagmaBurrowJump()
+    {
+        Vector3 direction = ResolveMagmaBurrowDirection();
+        Vector3 destination = ResolveMagmaBurrowDestination(direction);
+
+        _jumpCooldownRemaining = JumpCooldown;
+        _magmaBurrowJumpActive = true;
+        _jumpVisualActive = false;
+        _attackMoveActive = false;
+        _hasMoveCommand = false;
+        CurrentTarget = null;
+        Velocity = Vector3.Zero;
+        if (NavAgent != null)
+            NavAgent.TargetPosition = GlobalPosition;
+
+        SpawnMagmaBurrowEffect(GlobalPosition, 0.028f, 0.42f);
+        SetModelVisibility(false);
+
+        GetTree().CreateTimer(MagmaBurrowJumpDuration).Timeout += () =>
+        {
+            if (!IsInstanceValid(this))
+                return;
+            if (!IsAlive || _isRespawning)
+                return;
+
+            GlobalPosition = destination;
+            Velocity = Vector3.Zero;
+            _magmaBurrowJumpActive = false;
+            _wasGrounded = true;
+            SetModelVisibility(true);
+            SpawnMagmaBurrowEffect(GlobalPosition, 0.028f, 0.56f);
+            SpawnLandingShockwave();
+        };
+
         return true;
     }
 
@@ -259,6 +353,27 @@ public partial class HeroController : CombatEntity
 
         if (_jumpCooldownRemaining > 0f)
             _jumpCooldownRemaining = Mathf.Max(0f, _jumpCooldownRemaining - dt);
+
+        if (_magmaBurrowJumpActive)
+        {
+            StopMovementImmediately();
+            Regenerate(dt);
+            PassiveGold(dt);
+            UpdateAnimationState();
+            return;
+        }
+
+        if (IsFeared)
+        {
+            CurrentTarget = null;
+            _attackMoveActive = false;
+            _hasMoveCommand = false;
+            MoveDirectlyToward(GlobalPosition + GetFearDirection(GlobalPosition) * 5f, delta);
+            Regenerate(dt);
+            PassiveGold(dt);
+            UpdateAnimationState();
+            return;
+        }
 
         if (!IsOnFloor() && Velocity.Y <= 0f)
         {
@@ -522,7 +637,7 @@ public partial class HeroController : CombatEntity
     {
         string path = Definition?.AttackProjectileScenePath ?? "";
         if ((string.IsNullOrWhiteSpace(path) || !ResourceLoader.Exists(path)) &&
-            Definition?.HeroId == "night_archer")
+            (Definition?.HeroId == "night_archer" || Definition?.HeroId == "magma_lord"))
         {
             const string NightArcherArrowPath = "res://assets/units/heroes/Night Archer/arrow.glb";
             if (ResourceLoader.Exists(NightArcherArrowPath))
@@ -587,6 +702,8 @@ public partial class HeroController : CombatEntity
             return;
         if (index < 0 || index >= _abilities.Count) return;
 
+        var ability = _abilities[index];
+
         var animState = index switch
         {
             0 => HeroAnimState.Skill1,
@@ -605,7 +722,7 @@ public partial class HeroController : CombatEntity
             case 3: _soundController?.PlayUltimateSound(); break;
         }
 
-        _abilities[index].Cast(targetPos, targetEntity);
+        ability.Cast(targetPos, targetEntity);
     }
 
     public AbilityBase? GetAbility(int index)
@@ -722,6 +839,27 @@ public partial class HeroController : CombatEntity
         var ability = GetAbility(index);
         if (ability == null || ability.CurrentLevel >= ability.MaxLevel) return;
 
+        if (ability is AetherSurge.Heroes.Abilities.ShadowrazeAbility)
+        {
+            int targetLevel = ability.CurrentLevel + 1;
+            bool leveledAny = false;
+
+            foreach (var candidate in _abilities)
+            {
+                if (candidate is not AetherSurge.Heroes.Abilities.ShadowrazeAbility)
+                    continue;
+                if (candidate.CurrentLevel >= targetLevel)
+                    continue;
+
+                candidate.LevelUp();
+                leveledAny = true;
+            }
+
+            if (leveledAny)
+                AbilityPoints--;
+            return;
+        }
+
         ability.LevelUp();
         AbilityPoints--;
     }
@@ -752,6 +890,7 @@ public partial class HeroController : CombatEntity
     protected override void OnDeath(CombatEntity? killer)
     {
         Deaths++;
+        LoseSoulsOnDeath();
         _isRespawning = true;
         _respawnTimer = Level * GameConfig.HeroRespawnTimePerLevel;
 
@@ -766,6 +905,9 @@ public partial class HeroController : CombatEntity
 
         if (killer is HeroController heroKiller)
         {
+            if (heroKiller.Definition?.HeroId == "magma_lord")
+                heroKiller.AddSouls(1);
+
             heroKiller.Kills++;
             heroKiller.AddGold(200 + Level * 30);
             heroKiller.AddXp(100 + Level * 50);
@@ -781,9 +923,11 @@ public partial class HeroController : CombatEntity
         _attackMoveActive = false;
         _hasMoveCommand = false;
         _jumpVisualActive = false;
+        _magmaBurrowJumpActive = false;
         _jumpCooldownRemaining = 0f;
         _wasGrounded = true;
         CurrentTarget = null;
+        SetModelVisibility(true);
 
         var gm = GameManager.Instance;
         Vector3 fountain = Team == Team.Radiant
@@ -966,6 +1110,143 @@ public partial class HeroController : CombatEntity
             if (IsInstanceValid(ring))
                 ring.QueueFree();
         };
+    }
+
+    Vector3 ResolveMagmaBurrowDirection()
+    {
+        Vector3 direction = Velocity;
+        direction.Y = 0f;
+        if (direction.LengthSquared() > 0.05f)
+            return direction.Normalized();
+
+        return (-Transform.Basis.Z).Normalized();
+    }
+
+    Vector3 ResolveMagmaBurrowDestination(Vector3 direction)
+    {
+        float distance = ResolveMagmaBurrowDistance();
+        Vector3 basePosition = GlobalPosition;
+        Vector3 desired = basePosition + direction * distance;
+        desired.Y = basePosition.Y;
+
+        if (NavAgent?.GetNavigationMap().IsValid == true)
+        {
+            Vector3 closest = NavigationServer3D.MapGetClosestPoint(NavAgent.GetNavigationMap(), desired);
+            Vector3 navDelta = closest - desired;
+            navDelta.Y = 0f;
+            if (closest.LengthSquared() > 0.001f && navDelta.LengthSquared() <= 4f)
+            {
+                desired.X = closest.X;
+                desired.Z = closest.Z;
+            }
+        }
+
+        Vector3 grounded = SnapBurrowDestinationToGround(desired);
+        Vector3 offset = grounded - basePosition;
+        offset.Y = 0f;
+        float maxDistance = distance + 0.75f;
+        if (offset.LengthSquared() > maxDistance * maxDistance)
+        {
+            grounded = basePosition + direction * distance;
+            grounded = SnapBurrowDestinationToGround(grounded);
+        }
+
+        return grounded;
+    }
+
+    float ResolveMagmaBurrowDistance()
+    {
+        Vector3 horizontalVelocity = Velocity;
+        horizontalVelocity.Y = 0f;
+        return horizontalVelocity.LengthSquared() > 0.05f
+            ? MagmaBurrowJumpDistanceMoving
+            : MagmaBurrowJumpDistanceStanding;
+    }
+
+    Vector3 SnapBurrowDestinationToGround(Vector3 desired)
+    {
+        var world = GetWorld3D();
+        var space = world?.DirectSpaceState;
+        if (space == null)
+            return desired + Vector3.Up * 0.08f;
+
+        Vector3 from = desired + Vector3.Up * 6f;
+        Vector3 to = desired + Vector3.Down * 18f;
+        var query = PhysicsRayQueryParameters3D.Create(from, to);
+        query.CollideWithBodies = true;
+        query.CollideWithAreas = false;
+        query.Exclude = [GetRid()];
+
+        var result = space.IntersectRay(query);
+        if (result.Count > 0 && result.TryGetValue("position", out var hitPosition))
+        {
+            Vector3 ground = hitPosition.AsVector3();
+            ground.Y += 0.08f;
+            return ground;
+        }
+
+        return desired + Vector3.Up * 0.08f;
+    }
+
+    void SetModelVisibility(bool visible)
+    {
+        if (_modelRoot != null && IsInstanceValid(_modelRoot))
+            _modelRoot.Visible = visible;
+    }
+
+    void SpawnMagmaBurrowEffect(Vector3 position, float scale, float lifetime)
+    {
+        var scene = LoadMagmaFloorVfxScene();
+        if (scene == null)
+            return;
+
+        var root = new Node3D();
+        var instance = scene.Instantiate<Node3D>();
+        root.AddChild(instance);
+        root.GlobalPosition = position + Vector3.Up * 0.04f;
+        root.Scale = Vector3.One * scale;
+        GetTree().Root.AddChild(root);
+        PlayImportedAnimationsRecursive(instance);
+
+        GetTree().CreateTimer(lifetime).Timeout += () =>
+        {
+            if (IsInstanceValid(root))
+                root.QueueFree();
+        };
+    }
+
+    static PackedScene? LoadMagmaFloorVfxScene()
+    {
+        if (_magmaFloorVfxScene != null)
+            return _magmaFloorVfxScene;
+        if (!ResourceLoader.Exists(MagmaFloorVfxPath))
+            return null;
+
+        _magmaFloorVfxScene = GD.Load<PackedScene>(MagmaFloorVfxPath);
+        return _magmaFloorVfxScene;
+    }
+
+    static void PlayImportedAnimationsRecursive(Node root)
+    {
+        if (root is AnimationPlayer player)
+        {
+            string[] animationList = player.GetAnimationList();
+            foreach (string animationName in animationList)
+            {
+                var animation = player.GetAnimation(animationName);
+                if (animation != null)
+                    animation.LoopMode = Animation.LoopModeEnum.Linear;
+            }
+
+            if (animationList.Length > 0)
+            {
+                player.Play(animationList[0]);
+                player.Advance(0);
+            }
+        }
+
+        foreach (Node child in root.GetChildren())
+            PlayImportedAnimationsRecursive(child);
     }
 
     void AcquireAttackMoveTarget()

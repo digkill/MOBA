@@ -1,5 +1,7 @@
 using Godot;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace AetherSurge.Heroes;
 
@@ -36,14 +38,8 @@ public partial class HeroAnimationController : Node
         if (_currentState == HeroAnimState.Death && state != HeroAnimState.Spawn) return;
 
         _currentState = state;
-        string animName = PickAnimation(state);
+        string animName = ResolveAnimationName(state);
         if (string.IsNullOrEmpty(animName)) return;
-
-        if (!_player.HasAnimation(animName))
-        {
-            GD.PrintErr($"[HeroAnim] Animation not found: {animName}");
-            return;
-        }
 
         bool looping = state is HeroAnimState.Idle or HeroAnimState.Run;
         var anim = _player.GetAnimation(animName);
@@ -58,55 +54,54 @@ public partial class HeroAnimationController : Node
         if (_player == null || _def == null)
             return false;
 
-        string animName = PeekAnimation(state);
-        return !string.IsNullOrEmpty(animName) && _player.HasAnimation(animName);
+        return !string.IsNullOrEmpty(ResolveAnimationName(state));
     }
 
-    string PickAnimation(HeroAnimState state)
+    string ResolveAnimationName(HeroAnimState state)
     {
-        if (_def == null) return "";
+        if (_player == null || _def == null)
+            return "";
+
+        string[] existing = GetAnimationCandidates(state)
+            .Where(name => !string.IsNullOrWhiteSpace(name) && _player.HasAnimation(name))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (existing.Length == 0)
+            return "";
 
         return state switch
         {
-            HeroAnimState.Idle => PickRandom(_def.IdleAnimations),
-            HeroAnimState.Run => PickRandom(_def.RunAnimations),
-            HeroAnimState.Jump => PickRandom(_def.JumpAnimations),
-            HeroAnimState.Landing => PickRandom(_def.LandingAnimations),
-            HeroAnimState.Attack => PickSequential(_def.AttackAnimations, ref _attackIndex),
-            HeroAnimState.Death => _def.DeathAnimation,
-            HeroAnimState.Skill1 => PickRandom(_def.Skill1Animations),
-            HeroAnimState.Skill2 => PickRandom(_def.Skill2Animations),
-            HeroAnimState.Skill3 => PickRandom(_def.Skill3Animations),
-            HeroAnimState.Ultimate => PickRandom(_def.UltimateAnimations),
-            HeroAnimState.Spawn => _def.SpawnAnimation,
-            HeroAnimState.Recall => _def.RecallAnimation,
-            HeroAnimState.Stun => _def.StunAnimation,
-            HeroAnimState.Taunt => _def.TauntAnimation,
-            _ => ""
+            HeroAnimState.Attack => PickSequential(existing, ref _attackIndex),
+            HeroAnimState.Death => existing[0],
+            HeroAnimState.Spawn => existing[0],
+            HeroAnimState.Recall => existing[0],
+            HeroAnimState.Stun => existing[0],
+            HeroAnimState.Taunt => existing[0],
+            _ => PickRandom(existing)
         };
     }
 
-    string PeekAnimation(HeroAnimState state)
+    IEnumerable<string> GetAnimationCandidates(HeroAnimState state)
     {
-        if (_def == null) return "";
+        if (_def == null) return Array.Empty<string>();
 
         return state switch
         {
-            HeroAnimState.Idle => _def.IdleAnimations.Length > 0 ? _def.IdleAnimations[0] : "",
-            HeroAnimState.Run => _def.RunAnimations.Length > 0 ? _def.RunAnimations[0] : "",
-            HeroAnimState.Jump => _def.JumpAnimations.Length > 0 ? _def.JumpAnimations[0] : "",
-            HeroAnimState.Landing => _def.LandingAnimations.Length > 0 ? _def.LandingAnimations[0] : "",
-            HeroAnimState.Attack => _def.AttackAnimations.Length > 0 ? _def.AttackAnimations[0] : "",
-            HeroAnimState.Death => _def.DeathAnimation,
-            HeroAnimState.Skill1 => _def.Skill1Animations.Length > 0 ? _def.Skill1Animations[0] : "",
-            HeroAnimState.Skill2 => _def.Skill2Animations.Length > 0 ? _def.Skill2Animations[0] : "",
-            HeroAnimState.Skill3 => _def.Skill3Animations.Length > 0 ? _def.Skill3Animations[0] : "",
-            HeroAnimState.Ultimate => _def.UltimateAnimations.Length > 0 ? _def.UltimateAnimations[0] : "",
-            HeroAnimState.Spawn => _def.SpawnAnimation,
-            HeroAnimState.Recall => _def.RecallAnimation,
-            HeroAnimState.Stun => _def.StunAnimation,
-            HeroAnimState.Taunt => _def.TauntAnimation,
-            _ => ""
+            HeroAnimState.Idle => _def.IdleAnimations,
+            HeroAnimState.Run => _def.RunAnimations,
+            HeroAnimState.Jump => _def.JumpAnimations,
+            HeroAnimState.Landing => _def.LandingAnimations,
+            HeroAnimState.Attack => _def.AttackAnimations,
+            HeroAnimState.Death => string.IsNullOrWhiteSpace(_def.DeathAnimation) ? Array.Empty<string>() : new[] { _def.DeathAnimation },
+            HeroAnimState.Skill1 => _def.Skill1Animations,
+            HeroAnimState.Skill2 => _def.Skill2Animations,
+            HeroAnimState.Skill3 => _def.Skill3Animations,
+            HeroAnimState.Ultimate => _def.UltimateAnimations,
+            HeroAnimState.Spawn => string.IsNullOrWhiteSpace(_def.SpawnAnimation) ? Array.Empty<string>() : new[] { _def.SpawnAnimation },
+            HeroAnimState.Recall => string.IsNullOrWhiteSpace(_def.RecallAnimation) ? Array.Empty<string>() : new[] { _def.RecallAnimation },
+            HeroAnimState.Stun => string.IsNullOrWhiteSpace(_def.StunAnimation) ? Array.Empty<string>() : new[] { _def.StunAnimation },
+            HeroAnimState.Taunt => string.IsNullOrWhiteSpace(_def.TauntAnimation) ? Array.Empty<string>() : new[] { _def.TauntAnimation },
+            _ => Array.Empty<string>()
         };
     }
 

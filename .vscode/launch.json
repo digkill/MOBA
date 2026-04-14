@@ -1,5 +1,8 @@
 {
   "version": "0.2.0",
+  // Set GODOT4 to your Godot 4 .NET binary before debugging:
+  // Windows: setx GODOT4 "C:\path\to\Godot_v4.x-stable_mono_win64.exe"
+  // macOS:   export GODOT4="/path/to/Godot_mono.app/Contents/MacOS/Godot"
   "configurations": [
     {
       "name": "Play in Godot (C#)",

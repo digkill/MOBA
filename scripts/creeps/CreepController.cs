@@ -80,6 +80,14 @@ public partial class CreepController : CombatEntity
     {
         _attackTimer -= (float)delta;
 
+        if (IsFeared)
+        {
+            Vector3 fearTarget = GlobalPosition + GetFearDirection(GlobalPosition) * 5f;
+            NavigateTo(fearTarget);
+            MoveAlongNavigation(MoveSpeed * 1.1f, delta);
+            return;
+        }
+
         if (_aggroTarget != null)
         {
             HandleCombat(delta);
@@ -161,6 +169,8 @@ public partial class CreepController : CombatEntity
         // Award bounty
         if (killer is Heroes.HeroController hero)
         {
+            if (hero.Definition?.HeroId == "magma_lord")
+                hero.AddSouls(1);
             hero.AddGold(BountyGold);
             hero.AddXp(BountyXp);
         }

@@ -22,6 +22,10 @@ public static class HudIconFactory
             "gust" => CreatePatternIcon(new Color(0.10f, 0.16f, 0.18f), new Color(0.86f, 0.96f, 1f), IconPattern.Wave),
             "volley" => CreatePatternIcon(new Color(0.12f, 0.10f, 0.18f), new Color(0.86f, 0.86f, 1f), IconPattern.Blade),
             "mark" => CreatePatternIcon(new Color(0.10f, 0.10f, 0.14f), new Color(0.98f, 0.94f, 0.72f), IconPattern.Burst),
+            "raze_near" => CreatePatternIcon(new Color(0.16f, 0.06f, 0.04f), new Color(1f, 0.42f, 0.14f), IconPattern.Burst),
+            "raze_mid" => CreatePatternIcon(new Color(0.18f, 0.07f, 0.04f), new Color(1f, 0.58f, 0.18f), IconPattern.Burst),
+            "raze_far" => CreatePatternIcon(new Color(0.20f, 0.08f, 0.04f), new Color(1f, 0.74f, 0.24f), IconPattern.Burst),
+            "requiem" => CreatePatternIcon(new Color(0.10f, 0.04f, 0.04f), new Color(1f, 0.36f, 0.18f), IconPattern.Wave),
             _ => CreatePatternIcon(new Color(0.12f, 0.12f, 0.14f), new Color(0.86f, 0.78f, 0.42f), IconPattern.Gem)
         };
 
@@ -54,6 +58,33 @@ public static class HudIconFactory
         };
 
         Cache[$"item:{key}"] = texture;
+        return texture;
+    }
+
+    public static Texture2D CreateStatusEffectIcon(string label, Color color, bool isDebuff)
+    {
+        string cacheKey = $"status:{label}:{color.ToHtml()}:{isDebuff}";
+        if (Cache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
+        string key = label.ToLowerInvariant();
+        IconPattern pattern = key switch
+        {
+            var s when s.Contains("frost") => IconPattern.Orb,
+            var s when s.Contains("gust") => IconPattern.Wave,
+            var s when s.Contains("stone") => IconPattern.Shield,
+            var s when s.Contains("berserk") => IconPattern.Burst,
+            var s when s.Contains("mark") => IconPattern.Gem,
+            var s when s.Contains("silence") => IconPattern.Portal,
+            var s when s.Contains("slow") => IconPattern.Orb,
+            _ => isDebuff ? IconPattern.Burst : IconPattern.Gem
+        };
+
+        Color background = isDebuff
+            ? new Color(0.16f, 0.06f, 0.08f, 1f)
+            : new Color(0.08f, 0.12f, 0.10f, 1f);
+        var texture = CreatePatternIcon(background, color, pattern);
+        Cache[cacheKey] = texture;
         return texture;
     }
 
