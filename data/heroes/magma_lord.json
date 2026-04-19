@@ -1,0 +1,123 @@
+{
+  "identity": {
+    "heroId": "magma_lord",
+    "displayName": "Magma Lord",
+    "title": "The Ember Tyrant",
+    "description": "Born from a furnace-heart beneath a dead volcano, the Magma Lord walks like a living eruption. He controls space with repeated Shadowraze detonations, snowballs through soul stacks, and punishes grouped enemies with a devastating requiem.",
+    "roles": ["Carry", "Midlaner"]
+  },
+  "visuals": {
+    "iconPath": "",
+    "minimapIconPath": "",
+    "modelPath": "res://assets/units/heroes/Magma Lord/magm lord.glb",
+    "modelScale": 3.4,
+    "modelOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "modelRotationDegrees": { "x": 0.0, "y": 180.0, "z": 0.0 },
+    "spawnOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "collisionRadius": 0.9,
+    "collisionHeight": 2.8,
+    "attackProjectile": {
+      "scenePath": "res://assets/units/heroes/Night Archer/arrow.glb",
+      "scale": 2.2,
+      "speed": 46.0,
+      "launchHeight": 1.7
+    }
+  },
+  "combat": {
+    "primaryAttribute": "Agility",
+    "attackType": "Ranged",
+    "defenseType": "Hero",
+    "canFly": false,
+    "turnRate": 0.65,
+    "attackRange": 21.0,
+    "attackRadius": 0.4
+  },
+  "stats": {
+    "baseStrength": 19.0,
+    "baseAgility": 25.0,
+    "baseIntelligence": 18.0,
+    "strengthGain": 2.3,
+    "agilityGain": 3.5,
+    "intelligenceGain": 2.0,
+    "baseHealth": 200.0,
+    "baseMana": 75.0,
+    "baseMoveSpeed": 9.1,
+    "baseAttackDamage": 36.0,
+    "baseAttackSpeed": 1.7,
+    "baseArmor": 2.2,
+    "baseHpRegen": 1.0,
+    "baseManaRegen": 0.5
+  },
+  "abilities": {
+    "ids": [
+      "necromastery",
+      "presence_of_the_dark_lord",
+      "shadowraze_near",
+      "shadowraze_mid",
+      "shadowraze_far",
+      "requiem_of_souls"
+    ]
+  },
+  "portrait": {
+    "useLivePortrait": true,
+    "texturePath": "",
+    "modelOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "cameraOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "lookAtOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "cameraFov": 0.0
+  },
+  "animations": {
+    "idle": [
+      "Armature_Stand_full",
+      "Armature_Stand 01_full",
+      "Armature_Stand Alternate_full",
+      "Armature_Stand Alternate 01_full",
+      "Armature_Stand Alternate 02_full",
+      "Armature_GLstand B_full"
+    ],
+    "run": [
+      "Armature_Stand Ready_full",
+      "Armature_Stand Ready Start S_full",
+      "Armature_Stand Start S_full"
+    ],
+    "jump": [],
+    "landing": ["Armature_Stand Ready_full"],
+    "attack": [
+      "Armature_Attack_full",
+      "Armature_Attack 01_full",
+      "Armature_Attack 02_full"
+    ],
+    "death": "",
+    "skill1": [
+      "Armature_Spell A_full",
+      "Armature_Spell Q_full"
+    ],
+    "skill2": [
+      "Armature_Spell K_full",
+      "Armature_Spell M_full"
+    ],
+    "skill3": [
+      "Armature_Spell N_full",
+      "Armature_Spell O_full"
+    ],
+    "ultimate": [
+      "Armature_Channel_full",
+      "Armature_Spell O_full"
+    ],
+    "spawn": "Armature_Stand Start S_full",
+    "recall": "Armature_Channel Hearth_full",
+    "stun": "Armature_Stand Ready_full",
+    "taunt": "Armature_Taunt_full"
+  },
+  "audio": {
+    "attack": [],
+    "footsteps": [],
+    "skill1": [],
+    "skill2": [],
+    "skill3": [],
+    "ultimate": [],
+    "death": [],
+    "spawn": [],
+    "taunt": []
+  }
+}

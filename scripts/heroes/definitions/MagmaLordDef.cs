@@ -32,6 +32,15 @@ public static class MagmaLordDef
         def.AttackProjectileScale = 2.2f;
         def.AttackProjectileSpeed = 46f;
         def.AttackProjectileLaunchHeight = 1.7f;
+        def.AbilityIds = new[]
+        {
+            "necromastery",
+            "presence_of_the_dark_lord",
+            "shadowraze_near",
+            "shadowraze_mid",
+            "shadowraze_far",
+            "requiem_of_souls"
+        };
 
         def.IdleAnimations = new[]
         {
@@ -74,8 +83,11 @@ public static class MagmaLordDef
         def.StrengthGain = 2.3f;
         def.AgilityGain = 3.5f;
         def.IntelligenceGain = 2.0f;
+        def.BaseHealth = 200f;
+        def.BaseMana = 75f;
         def.BaseMoveSpeed = 9.1f;
         def.BaseAttackDamage = 36f;
+        def.BaseAttackSpeed = 1.7f;
         def.BaseArmor = 2.2f;
 
         return def;

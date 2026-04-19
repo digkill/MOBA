@@ -36,6 +36,17 @@ public enum AttackType
     Ranged
 }
 
+public enum DefenseType
+{
+    None,
+    Light,
+    Medium,
+    Heavy,
+    Hero,
+    Structure,
+    Fortified
+}
+
 public enum HeroAttribute
 {
     Strength,

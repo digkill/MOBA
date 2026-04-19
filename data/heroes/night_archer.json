@@ -1,0 +1,102 @@
+{
+  "identity": {
+    "heroId": "night_archer",
+    "displayName": "Selene",
+    "title": "The Night Archer",
+    "description": "When moonlight cuts sharper than steel, Selene answers. Raised in the cold silence of the nightwoods, she learned to kill with breathless patience. She dominates long sightlines, punishes bad positioning, and turns distance into certainty.",
+    "roles": ["Carry", "Midlaner"]
+  },
+  "visuals": {
+    "iconPath": "",
+    "minimapIconPath": "",
+    "modelPath": "res://assets/units/heroes/Night Archer/Moon_night_archer.glb",
+    "modelScale": 4.0,
+    "modelOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "modelRotationDegrees": { "x": 0.0, "y": 180.0, "z": 0.0 },
+    "spawnOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "collisionRadius": 0.75,
+    "collisionHeight": 2.3,
+    "attackProjectile": {
+      "scenePath": "res://assets/units/heroes/Night Archer/arrow.glb",
+      "scale": 2.2,
+      "speed": 46.0,
+      "launchHeight": 1.55
+    }
+  },
+  "combat": {
+    "primaryAttribute": "Agility",
+    "attackType": "Ranged",
+    "defenseType": "Hero",
+    "canFly": false,
+    "turnRate": 0.7,
+    "attackRange": 20.0,
+    "attackRadius": 0.3
+  },
+  "stats": {
+    "baseStrength": 18.0,
+    "baseAgility": 24.0,
+    "baseIntelligence": 17.0,
+    "strengthGain": 2.0,
+    "agilityGain": 3.2,
+    "intelligenceGain": 1.9,
+    "baseHealth": 200.0,
+    "baseMana": 75.0,
+    "baseMoveSpeed": 8.9,
+    "baseAttackDamage": 34.0,
+    "baseAttackSpeed": 1.7,
+    "baseArmor": 1.8,
+    "baseHpRegen": 1.0,
+    "baseManaRegen": 0.5
+  },
+  "abilities": {
+    "ids": ["frost_arrows", "gust", "multishot", "marksmanship"]
+  },
+  "portrait": {
+    "useLivePortrait": true,
+    "texturePath": "",
+    "modelOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "cameraOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "lookAtOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "cameraFov": 0.0
+  },
+  "animations": {
+    "idle": [
+      "miya_moonlight_archer_in_game_fight_idle",
+      "miya_moonlight_archer_in_game_fight_idle2"
+    ],
+    "run": [
+      "miya_moonlight_archer_in_game_run",
+      "miya_moonlight_archer_in_game_run2",
+      "miya_moonlight_archer_in_game_fastrun"
+    ],
+    "jump": [],
+    "landing": ["miya_moonlight_archer_in_game_landing"],
+    "attack": [
+      "miya_moonlight_archer_in_game_attack1",
+      "miya_moonlight_archer_in_game_attack3"
+    ],
+    "death": "miya_moonlight_archer_in_game_dead",
+    "skill1": ["miya_moonlight_archer_in_game_skill2"],
+    "skill2": ["miya_moonlight_archer_in_game_skill2"],
+    "skill3": [
+      "miya_moonlight_archer_in_game_attack1",
+      "miya_moonlight_archer_in_game_attack3"
+    ],
+    "ultimate": ["miya_moonlight_archer_in_game_skill2"],
+    "spawn": "miya_moonlight_archer_in_game_landing",
+    "recall": "miya_moonlight_archer_in_game_recall",
+    "stun": "miya_moonlight_archer_in_game_verigo",
+    "taunt": "miya_moonlight_archer_in_game_taunt01"
+  },
+  "audio": {
+    "attack": [],
+    "footsteps": [],
+    "skill1": [],
+    "skill2": [],
+    "skill3": [],
+    "ultimate": [],
+    "death": [],
+    "spawn": [],
+    "taunt": []
+  }
+}

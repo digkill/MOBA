@@ -35,6 +35,7 @@ public static class MountainDwarfTrollDef
         def.ModelRotationY = 180f;
         def.CollisionRadius = 1.0f;
         def.CollisionHeight = 3.6f;
+        def.AbilityIds = new[] { "raging_cleave", "stone_skin", "ground_slam", "berserkers_fury" };
 
         // ── Animation Mapping ──
         const string P = "aulus_warrior_of_ferocity_in_game_";
@@ -66,8 +67,11 @@ public static class MountainDwarfTrollDef
         def.StrengthGain = 3.4f;
         def.AgilityGain = 1.4f;
         def.IntelligenceGain = 1.0f;
+        def.BaseHealth = 200f;
+        def.BaseMana = 75f;
         def.BaseMoveSpeed = 8.5f;
         def.BaseAttackDamage = 38f;
+        def.BaseAttackSpeed = 1.7f;
         def.BaseArmor = 3f;
 
         return def;

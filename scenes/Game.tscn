@@ -4,8 +4,16 @@
 [ext_resource type="PackedScene" uid="uid://dtcg1ky7mu7on" path="res://assets/playground/map.glb" id="2"]
 [ext_resource type="Script" uid="uid://cxnlcwl3j3ldx" path="res://scripts/camera/GameCamera.cs" id="3"]
 [ext_resource type="Script" uid="uid://wjvyrfvsqba8" path="res://scripts/map/MapManager.cs" id="4"]
-[ext_resource type="PackedScene" path="res://assets/tower/TowerRadiantBaseAnim.glb" id="5"]
+[ext_resource type="PackedScene" uid="uid://c102ke33kkajt" path="res://assets/tower/TowerRadiantBaseAnim.glb" id="5"]
 [ext_resource type="Script" uid="uid://bg0ervlq7mp34" path="res://scripts/props/AutoPlayImportedAnimation.cs" id="6"]
+
+[sub_resource type="Curve3D" id="Curve3D_aug50"]
+resource_local_to_scene = true
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -55.788, 0, 51.551, 0, 0, 0, 0, 0, 0, -81.82737, 0, 78.1163, 0, 0, 0, 0, 0, 0, -116.63689, 0, 115.97649, 0, 0, 0, 0, 0, 0, -164.15038, 0, 168.163, 0, 0, 0, 0, 0, 0, -190.23132, 0, 188.03804, 0, 0, 0, 0, 0, 0, -229.5941, 0, 232.179),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 7
 
 [node name="Game" type="Node3D" unique_id=1176956841]
 script = ExtResource("1")
@@ -14,7 +22,7 @@ script = ExtResource("1")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -154.13579, 0, 163.65456)
 
 [node name="MapModel" parent="." unique_id=2036717143 instance=ExtResource("2")]
-transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 0.0012710094, -0.0015016645, -0.00069350004)
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 0, -0.002, -0.001)
 
 [node name="MapManager" type="Node3D" parent="." unique_id=2131613223]
 script = ExtResource("4")
@@ -95,18 +103,19 @@ transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 93.32857, -0.0015016645
 script = ExtResource("6")
 PreferredAnimation = "Action.001"
 PreferredAnimations = "Action,Action.001"
-PlayAllAnimations = false
 
 [node name="RadiantBaseTowerCenter" parent="." unique_id=190947943 instance=ExtResource("5")]
-transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 116.98302, 0, -112.55572)
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 116.98302, 0, -108.75364)
 script = ExtResource("6")
 PreferredAnimation = "Action.001"
 PreferredAnimations = "Action,Action.001"
-PlayAllAnimations = false
 
 [node name="RadiantBaseTowerLeft" parent="." unique_id=1391185114 instance=ExtResource("5")]
 transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 167.87001, 0, -87.24013)
 script = ExtResource("6")
 PreferredAnimation = "Action.001"
 PreferredAnimations = "Action,Action.001"
-PlayAllAnimations = false
+
+[node name="MiddleLine" type="Path3D" parent="." unique_id=221659480]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 131.07434, 0, -121.886024)
+curve = SubResource("Curve3D_aug50")

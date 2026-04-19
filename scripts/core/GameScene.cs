@@ -1,10 +1,9 @@
 using Godot;
 using AetherSurge.Camera;
 using AetherSurge.Heroes;
-using AetherSurge.Heroes.Definitions;
-using AetherSurge.Heroes.Abilities;
 using AetherSurge.Map;
 using AetherSurge.UI;
+using System.Linq;
 
 namespace AetherSurge.Core;
 
@@ -29,6 +28,7 @@ public partial class GameScene : Node3D
 {
     const string PrimaryMapPath = "res://assets/playground/map.glb";
     const string PrimaryMapImportPath = "res://assets/playground/map.glb.import";
+    const float PreGameCountdownSeconds = 10f;
 
     [Export] public Vector3 MapRotationDegrees { get; set; } = Vector3.Zero;
     [Export] public Vector3 MapPositionOffset { get; set; } = Vector3.Zero;
@@ -36,6 +36,9 @@ public partial class GameScene : Node3D
     [Export] public float MapScaleMultiplier { get; set; } = 1f;
     /// <summary>Which team the player controls; allies spawn at that fountain, enemies at the other.</summary>
     [Export] public Team PlayerTeam { get; set; } = Team.Radiant;
+    [Export] public string PlayerHeroId { get; set; } = "";
+    [Export] public string AllyHeroId { get; set; } = "";
+    [Export] public string EnemyHeroId { get; set; } = "";
 
     GameCamera? _camera;
 	HeroController? _playerHero;
@@ -50,6 +53,11 @@ public partial class GameScene : Node3D
 	// Cursor state for visual feedback
 	CombatEntity? _hoveredEntity;
     CombatEntity? _selectedEntity;
+    CanvasLayer? _preGameOverlay;
+    Label? _preGameCountdownLabel;
+    Label? _preGameSubtitleLabel;
+    float _preGameCountdownRemaining;
+    bool _preGameActive;
 
 	public override void _Ready()
 	{
@@ -63,7 +71,7 @@ public partial class GameScene : Node3D
         if (!BindSceneMapModel())
 		    LoadGlbMap();
 
-		GameManager.Instance?.StartGame();
+		BeginPreGameCountdown();
 	}
 
 	// ─────────────────── Setup ───────────────────
@@ -158,20 +166,20 @@ public partial class GameScene : Node3D
 
 		_playerHero = CreateHero(PlayerTeam, true);
 		heroesRoot.AddChild(_playerHero);
-		_playerHero.GlobalPosition = playerSpawn + new Vector3(5, 0, 5);
+		_playerHero.GlobalPosition = playerSpawn + new Vector3(5, 0, 5) + (_playerHero.Definition?.SpawnOffset ?? Vector3.Zero);
         _playerHero.CallDeferred(nameof(HeroController.SetToMaxLevel));
 
 		for (int i = 0; i < 4; i++)
 		{
 			var ally = CreateHero(allyTeam, false);
 			heroesRoot.AddChild(ally);
-			ally.GlobalPosition = playerSpawn + new Vector3(3 + i * 3, 0, 3);
+			ally.GlobalPosition = playerSpawn + new Vector3(3 + i * 3, 0, 3) + (ally.Definition?.SpawnOffset ?? Vector3.Zero);
 		}
 		for (int i = 0; i < 5; i++)
 		{
 			var enemy = CreateHero(enemyTeam, false);
 			heroesRoot.AddChild(enemy);
-			enemy.GlobalPosition = ResolveRadiantBaseTowerTestSpawn(i);
+			enemy.GlobalPosition = ResolveRadiantBaseTowerTestSpawn(i) + (enemy.Definition?.SpawnOffset ?? Vector3.Zero);
 			enemy.MaxHealth = 25000f;
 			enemy.CurrentHealth = enemy.MaxHealth;
 		}
@@ -295,6 +303,8 @@ public partial class GameScene : Node3D
 	public override void _UnhandledInput(InputEvent @event)
 	{
 		if (_playerHero == null || _camera == null) return;
+        if (GameManager.Instance?.CurrentPhase != GamePhase.Playing)
+            return;
 
 		// ── Right-click: move / attack target ──
 		if (@event is InputEventMouseButton rmb &&
@@ -613,12 +623,136 @@ public partial class GameScene : Node3D
 
 	// ─────────────────── Hero factory ───────────────────
 
-	static readonly HeroDefinition DefaultHeroDef = MountainDwarfTrollDef.Create();
-	static readonly HeroDefinition PlayerHeroDef = MagmaLordDef.Create();
-
 	HeroController CreateHero(Team team, bool isPlayer)
 	{
-		return CreateHeroFromDefinition(isPlayer ? PlayerHeroDef : DefaultHeroDef, team, isPlayer);
+		string requestedHeroId = ResolveRequestedHeroId(team, isPlayer);
+		var definition = HeroRegistry.GetOrFallback(
+			requestedHeroId,
+			preferPlayerDefault: isPlayer);
+		return CreateHeroFromDefinition(definition, team, isPlayer);
+	}
+
+	string ResolveRequestedHeroId(Team team, bool isPlayer)
+	{
+		if (isPlayer)
+		{
+			if (!string.IsNullOrWhiteSpace(PlayerHeroId))
+				return PlayerHeroId;
+
+			if (!string.IsNullOrWhiteSpace(GameManager.Instance?.SelectedHeroId))
+				return GameManager.Instance!.SelectedHeroId;
+
+			return HeroRegistry.DefaultPlayerHeroId;
+		}
+
+		string configured = team == PlayerTeam ? AllyHeroId : EnemyHeroId;
+		if (!string.IsNullOrWhiteSpace(configured))
+			return configured;
+
+		var availableHeroes = HeroRegistry.GetAll().ToArray();
+		if (availableHeroes.Length == 0)
+			return "";
+
+		string playerHeroId = !string.IsNullOrWhiteSpace(GameManager.Instance?.SelectedHeroId)
+			? GameManager.Instance!.SelectedHeroId
+			: HeroRegistry.DefaultPlayerHeroId;
+		var pool = availableHeroes.Where(hero => !hero.HeroId.Equals(playerHeroId, System.StringComparison.OrdinalIgnoreCase)).ToArray();
+		if (pool.Length == 0)
+			pool = availableHeroes;
+
+		return pool[(int)(GD.Randi() % (uint)pool.Length)].HeroId;
+	}
+
+	void BeginPreGameCountdown()
+	{
+		_preGameActive = true;
+		_preGameCountdownRemaining = PreGameCountdownSeconds;
+		BuildPreGameOverlay();
+		UpdatePreGameOverlay();
+		GameManager.Instance?.SetPhase(GamePhase.PreGame);
+	}
+
+	void BuildPreGameOverlay()
+	{
+		_preGameOverlay = new CanvasLayer();
+		_preGameOverlay.Name = "PreGameOverlay";
+		AddChild(_preGameOverlay);
+
+		var root = new Control();
+		root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_preGameOverlay.AddChild(root);
+
+		var center = new CenterContainer();
+		center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		root.AddChild(center);
+
+		var panel = new PanelContainer();
+		panel.CustomMinimumSize = new Vector2(420, 160);
+		var style = new StyleBoxFlat
+		{
+			BgColor = new Color(0.05f, 0.06f, 0.08f, 0.86f),
+			CornerRadiusTopLeft = 18,
+			CornerRadiusTopRight = 18,
+			CornerRadiusBottomLeft = 18,
+			CornerRadiusBottomRight = 18,
+			ContentMarginLeft = 28,
+			ContentMarginTop = 22,
+			ContentMarginRight = 28,
+			ContentMarginBottom = 22,
+			BorderWidthLeft = 1,
+			BorderWidthTop = 1,
+			BorderWidthRight = 1,
+			BorderWidthBottom = 1,
+			BorderColor = new Color(0.86f, 0.66f, 0.28f, 0.72f)
+		};
+		panel.AddThemeStyleboxOverride("panel", style);
+		center.AddChild(panel);
+
+		var box = new VBoxContainer();
+		box.Alignment = BoxContainer.AlignmentMode.Center;
+		box.AddThemeConstantOverride("separation", 8);
+		panel.AddChild(box);
+
+		_preGameCountdownLabel = new Label
+		{
+			HorizontalAlignment = HorizontalAlignment.Center
+		};
+		_preGameCountdownLabel.AddThemeFontSizeOverride("font_size", 52);
+		_preGameCountdownLabel.AddThemeColorOverride("font_color", Colors.White);
+		box.AddChild(_preGameCountdownLabel);
+
+		_preGameSubtitleLabel = new Label
+		{
+			HorizontalAlignment = HorizontalAlignment.Center,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart
+		};
+		_preGameSubtitleLabel.AddThemeFontSizeOverride("font_size", 18);
+		_preGameSubtitleLabel.AddThemeColorOverride("font_color", new Color(0.88f, 0.90f, 0.96f, 1f));
+		box.AddChild(_preGameSubtitleLabel);
+	}
+
+	void UpdatePreGameOverlay()
+	{
+		if (_preGameCountdownLabel != null)
+			_preGameCountdownLabel.Text = Mathf.CeilToInt(_preGameCountdownRemaining).ToString();
+		if (_preGameSubtitleLabel != null)
+			_preGameSubtitleLabel.Text = "Prepare for battle. The match opens when the countdown reaches zero.";
+	}
+
+	public override void _Process(double delta)
+	{
+		if (!_preGameActive)
+			return;
+
+		_preGameCountdownRemaining = Mathf.Max(0f, _preGameCountdownRemaining - (float)delta);
+		UpdatePreGameOverlay();
+		if (_preGameCountdownRemaining > 0f)
+			return;
+
+		_preGameActive = false;
+		if (_preGameOverlay != null && IsInstanceValid(_preGameOverlay))
+			_preGameOverlay.QueueFree();
+		GameManager.Instance?.StartGame();
 	}
 
 	HeroController CreateHeroFromDefinition(HeroDefinition def, Team team, bool isPlayer)
@@ -674,7 +808,7 @@ public partial class GameScene : Node3D
 		var abilities = new Node();
 		abilities.Name = "Abilities";
 		hero.AddChild(abilities);
-        AttachHeroAbilities(abilities, def);
+        HeroAbilityFactory.AttachAbilities(abilities, def);
 
 		// Health bar (above scaled model)
 		var healthBar = new HealthBar3D();
@@ -687,63 +821,6 @@ public partial class GameScene : Node3D
 
 		return hero;
 	}
-
-    static void AttachHeroAbilities(Node abilities, HeroDefinition def)
-    {
-        switch (def.HeroId)
-        {
-            case "night_archer":
-                abilities.AddChild(new FrostArrowsAbility { Name = "FrostArrows" });
-                abilities.AddChild(new GustAbility { Name = "Gust" });
-                abilities.AddChild(new MultishotAbility { Name = "Multishot" });
-                abilities.AddChild(new MarksmanshipAbility { Name = "Marksmanship" });
-                break;
-            case "magma_lord":
-                abilities.AddChild(new NecromasteryPassive { Name = "Necromastery" });
-                abilities.AddChild(new PresenceOfTheDarkLordPassive { Name = "PresenceOfTheDarkLord" });
-                abilities.AddChild(new ShadowrazeAbility
-                {
-                    Name = "ShadowrazeNear",
-                    AbilityName = "Shadowraze Near",
-                    Description = "Опустошает участок земли прямо перед героем на ближней дистанции.",
-                    DistanceFromCaster = 7.25f,
-                    ManaCost = 75f,
-                    Cooldown = 10f,
-                    Color = new Color(1f, 0.42f, 0.14f, 1f),
-                    Icon = HudIconFactory.CreateAbilityIcon("raze_near")
-                });
-                abilities.AddChild(new ShadowrazeAbility
-                {
-                    Name = "ShadowrazeMedium",
-                    AbilityName = "Shadowraze Mid",
-                    Description = "Опустошает участок земли перед героем на средней дистанции.",
-                    DistanceFromCaster = 12.0f,
-                    ManaCost = 75f,
-                    Cooldown = 10f,
-                    Color = new Color(1f, 0.56f, 0.18f, 1f),
-                    Icon = HudIconFactory.CreateAbilityIcon("raze_mid")
-                });
-                abilities.AddChild(new ShadowrazeAbility
-                {
-                    Name = "ShadowrazeFar",
-                    AbilityName = "Shadowraze Far",
-                    Description = "Опустошает участок земли перед героем на дальней дистанции.",
-                    DistanceFromCaster = 16.75f,
-                    ManaCost = 75f,
-                    Cooldown = 10f,
-                    Color = new Color(1f, 0.68f, 0.22f, 1f),
-                    Icon = HudIconFactory.CreateAbilityIcon("raze_far")
-                });
-                abilities.AddChild(new RequiemOfSoulsAbility { Name = "RequiemOfSouls" });
-                break;
-            default:
-                abilities.AddChild(new RagingCleaveAbility { Name = "RagingCleave" });
-                abilities.AddChild(new StoneSkinAbility { Name = "StoneSkin" });
-                abilities.AddChild(new GroundSlamAbility { Name = "GroundSlam" });
-                abilities.AddChild(new BerserkersFuryAbility { Name = "BerserkersFury" });
-                break;
-        }
-    }
 
     void NormalizeMapModel(Node3D mapRoot)
     {

@@ -32,6 +32,7 @@ public static class NightArcherDef
         def.AttackProjectileScale = 2.2f;
         def.AttackProjectileSpeed = 46f;
         def.AttackProjectileLaunchHeight = 1.55f;
+        def.AbilityIds = new[] { "frost_arrows", "gust", "multishot", "marksmanship" };
 
         const string P = "miya_moonlight_archer_in_game_";
 
@@ -58,8 +59,11 @@ public static class NightArcherDef
         def.StrengthGain = 2.0f;
         def.AgilityGain = 3.2f;
         def.IntelligenceGain = 1.9f;
+        def.BaseHealth = 200f;
+        def.BaseMana = 75f;
         def.BaseMoveSpeed = 8.9f;
         def.BaseAttackDamage = 34f;
+        def.BaseAttackSpeed = 1.7f;
         def.BaseArmor = 1.8f;
 
         return def;

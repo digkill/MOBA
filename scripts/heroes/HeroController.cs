@@ -26,6 +26,9 @@ public partial class HeroController : CombatEntity
     public int Kills { get; set; }
     public int Deaths { get; set; }
     public int Assists { get; set; }
+    public float BonusStrength { get; private set; }
+    public float BonusAgility { get; private set; }
+    public float BonusIntelligence { get; private set; }
 
     readonly List<AbilityBase> _abilities = new();
     readonly Dictionary<ItemSlot, InventoryItem?> _inventory = new();
@@ -57,6 +60,8 @@ public partial class HeroController : CombatEntity
     const float MagmaBurrowJumpDistanceStanding = 1.6f;
     const float MagmaBurrowJumpDuration = 0.36f;
     const string MagmaFloorVfxPath = "res://assets/units/heroes/Magma Lord/Magma Lava floor VFX - Animated.gltf";
+    const string ButcherHookPath = "res://assets/units/heroes/Butcher of the Damned/meat_hook.glb";
+    const string ButcherChainPath = "res://assets/units/heroes/Butcher of the Damned/tv_titans_chain.glb";
 
     float _moveStuckTimer;
     float _activeMoveSpeedBurst;
@@ -69,10 +74,12 @@ public partial class HeroController : CombatEntity
     static PackedScene? _magmaFloorVfxScene;
 
     static readonly Dictionary<string, PackedScene?> ProjectileSceneCache = new();
+    static readonly Dictionary<string, PackedScene?> AccessorySceneCache = new();
 
     public bool IsSilenced => _silenceSources.Count > 0;
 
     public event Action<CombatEntity>? BasicAttackLanded;
+    public event Action<CombatEntity>? EnemyKilled;
 
     [Signal] public delegate void LevelUpEventHandler(int newLevel);
     [Signal] public delegate void GoldChangedEventHandler(float gold);
@@ -127,9 +134,10 @@ public partial class HeroController : CombatEntity
         _modelRoot = scene.Instantiate<Node3D>();
         _modelRoot.Name = "HeroModel";
         _modelRoot.Scale = Vector3.One * (Definition.ModelScale * ModelVisualScaleMultiplier);
-        _modelRoot.Position = new Vector3(0, Definition.ModelYOffset, 0);
-        _modelRoot.RotationDegrees = new Vector3(0, Definition.ModelRotationY, 0);
+        _modelRoot.Position = Definition.ModelOffset;
+        _modelRoot.RotationDegrees = Definition.ModelRotationDegrees;
         AddChild(_modelRoot);
+        AttachHeroWeaponOverrides(_modelRoot);
 
         var healthBar = GetNodeOrNull<AetherSurge.UI.HealthBar3D>("HealthBar");
         if (healthBar != null)
@@ -169,6 +177,91 @@ public partial class HeroController : CombatEntity
             if (found != null) return found;
         }
         return null;
+    }
+
+    void AttachHeroWeaponOverrides(Node3D modelRoot)
+    {
+        if (Definition?.HeroId != "butcher")
+            return;
+
+        Skeleton3D? skeleton = FindSkeleton(modelRoot);
+        if (skeleton == null)
+            return;
+
+        var attachment = new BoneAttachment3D
+        {
+            Name = "ButcherLeftHandHook",
+            BoneName = "LeftHand",
+            Position = new Vector3(-0.02f, 0.18f, 0.07f),
+            RotationDegrees = new Vector3(16f, -34f, 98f),
+            Scale = Vector3.One * 0.22f
+        };
+        skeleton.AddChild(attachment);
+        AddButcherHookAccessory(attachment);
+        AddButcherChainAccessory(attachment);
+    }
+
+    static Skeleton3D? FindSkeleton(Node root)
+    {
+        if (root is Skeleton3D skeleton)
+            return skeleton;
+
+        foreach (Node child in root.GetChildren())
+        {
+            Skeleton3D? found = FindSkeleton(child);
+            if (found != null)
+                return found;
+        }
+
+        return null;
+    }
+
+    static void AddButcherHookAccessory(Node3D attachment)
+    {
+        var hookScene = LoadAccessoryScene(ButcherHookPath);
+        if (hookScene == null)
+            return;
+
+        var hookRoot = new Node3D
+        {
+            Name = "HookWeapon",
+            Position = new Vector3(0.08f, 0.10f, 0.02f),
+            RotationDegrees = new Vector3(8f, 76f, 96f),
+            Scale = Vector3.One * 0.28f
+        };
+        hookRoot.AddChild(hookScene.Instantiate<Node3D>());
+        attachment.AddChild(hookRoot);
+    }
+
+    static void AddButcherChainAccessory(Node3D attachment)
+    {
+        var chainScene = LoadAccessoryScene(ButcherChainPath);
+        if (chainScene == null)
+            return;
+
+        var chainRoot = new Node3D
+        {
+            Name = "HookChain",
+            Position = new Vector3(0.20f, 0.03f, 0.01f),
+            RotationDegrees = new Vector3(0f, 86f, 88f),
+            Scale = Vector3.One * 0.16f
+        };
+        chainRoot.AddChild(chainScene.Instantiate<Node3D>());
+        attachment.AddChild(chainRoot);
+    }
+
+    static PackedScene? LoadAccessoryScene(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !ResourceLoader.Exists(path))
+            return null;
+
+        if (!AccessorySceneCache.TryGetValue(path, out PackedScene? scene))
+        {
+            scene = GD.Load<PackedScene>(path);
+            AccessorySceneCache[path] = scene;
+        }
+
+        return scene;
     }
 
     public override void _Process(double delta)
@@ -323,9 +416,9 @@ public partial class HeroController : CombatEntity
 
         var bonuses = CalculateInventoryBonuses();
 
-        Strength = Data.GetStrength(Level) + bonuses.Strength;
-        Agility = Data.GetAgility(Level) + bonuses.Agility;
-        Intelligence = Data.GetIntelligence(Level) + bonuses.Intelligence;
+        Strength = Data.GetStrength(Level) + bonuses.Strength + BonusStrength;
+        Agility = Data.GetAgility(Level) + bonuses.Agility + BonusAgility;
+        Intelligence = Data.GetIntelligence(Level) + bonuses.Intelligence + BonusIntelligence;
 
         MaxHealth = Data.BaseHealth + Strength * Data.HealthPerStrength;
         MaxMana = Data.BaseMana + Intelligence * Data.ManaPerIntelligence;
@@ -342,14 +435,56 @@ public partial class HeroController : CombatEntity
         AttackDamage = Data.BaseAttackDamage + primaryStat + bonuses.Damage;
         MoveSpeed = Data.BaseMoveSpeed + bonuses.MoveSpeed;
         AttackRange = Data.AttackRange;
+        AttackSpeed = Data.BaseAttackSpeed;
         AttackType = Data.AttackType;
         HpRegen = Data.BaseHpRegen + Strength * Data.HpRegenPerStrength;
         ManaRegen = Data.BaseManaRegen + Intelligence * Data.ManaRegenPerIntelligence;
     }
 
+    public void AddPermanentStrength(float amount)
+    {
+        if (amount <= 0f)
+            return;
+
+        float previousMaxHealth = MaxHealth;
+        BonusStrength += amount;
+        RecalculateStats();
+        CurrentHealth = Mathf.Min(MaxHealth, CurrentHealth + Mathf.Max(0f, MaxHealth - previousMaxHealth));
+        EmitSignal(SignalName.HealthChanged, CurrentHealth, MaxHealth);
+    }
+
+    public void AddPermanentAgility(float amount)
+    {
+        if (amount <= 0f)
+            return;
+
+        BonusAgility += amount;
+        RecalculateStats();
+        EmitSignal(SignalName.HealthChanged, CurrentHealth, MaxHealth);
+        EmitSignal(SignalName.ManaChanged, CurrentMana, MaxMana);
+    }
+
+    public void AddPermanentIntelligence(float amount)
+    {
+        if (amount <= 0f)
+            return;
+
+        float previousMaxMana = MaxMana;
+        BonusIntelligence += amount;
+        RecalculateStats();
+        CurrentMana = Mathf.Min(MaxMana, CurrentMana + Mathf.Max(0f, MaxMana - previousMaxMana));
+        EmitSignal(SignalName.ManaChanged, CurrentMana, MaxMana);
+    }
+
+    public void NotifyEnemyKilled(CombatEntity victim)
+    {
+        EnemyKilled?.Invoke(victim);
+    }
+
     protected override void OnPhysicsUpdate(double delta)
     {
         float dt = (float)delta;
+        GamePhase phase = GameManager.Instance?.CurrentPhase ?? GamePhase.Playing;
 
         if (_jumpCooldownRemaining > 0f)
             _jumpCooldownRemaining = Mathf.Max(0f, _jumpCooldownRemaining - dt);
@@ -359,6 +494,18 @@ public partial class HeroController : CombatEntity
             StopMovementImmediately();
             Regenerate(dt);
             PassiveGold(dt);
+            UpdateAnimationState();
+            return;
+        }
+
+        if (phase != GamePhase.Playing)
+        {
+            CurrentTarget = null;
+            _attackMoveActive = false;
+            _hasMoveCommand = false;
+            if (NavAgent != null)
+                NavAgent.TargetPosition = GlobalPosition;
+            StopMovementImmediately();
             UpdateAnimationState();
             return;
         }
@@ -905,6 +1052,7 @@ public partial class HeroController : CombatEntity
 
         if (killer is HeroController heroKiller)
         {
+            heroKiller.NotifyEnemyKilled(this);
             if (heroKiller.Definition?.HeroId == "magma_lord")
                 heroKiller.AddSouls(1);
 

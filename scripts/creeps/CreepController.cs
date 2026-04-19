@@ -169,6 +169,7 @@ public partial class CreepController : CombatEntity
         // Award bounty
         if (killer is Heroes.HeroController hero)
         {
+            hero.NotifyEnemyKilled(this);
             if (hero.Definition?.HeroId == "magma_lord")
                 hero.AddSouls(1);
             hero.AddGold(BountyGold);

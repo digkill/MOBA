@@ -1,0 +1,10 @@
+{
+  "defaultHeroId": "butcher",
+  "playerHeroId": "butcher",
+  "heroes": [
+    "res://data/heroes/mountain_dwarf_troll.json",
+    "res://data/heroes/night_archer.json",
+    "res://data/heroes/magma_lord.json",
+    "res://data/heroes/butcher.json"
+  ]
+}

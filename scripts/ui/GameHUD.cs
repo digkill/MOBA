@@ -1322,6 +1322,12 @@ public partial class GameHUD : CanvasLayer
 			return false;
 		}
 
+        if (!hero.Definition.PortraitSettings.UseLivePortrait)
+        {
+            ClearLivePortrait();
+            return false;
+        }
+
 		string portraitKey = $"{hero.Definition.HeroId}:{hero.Definition.ModelPath}";
 		if (_portraitModelRoot != null && _portraitModelKey == portraitKey && IsInstanceValid(_portraitModelRoot))
 			return true;
@@ -1338,12 +1344,12 @@ public partial class GameHUD : CanvasLayer
 		_portraitModelRoot = scene.Instantiate<Node3D>();
 		_portraitModelRoot.Name = "PortraitModel";
 		_portraitModelRoot.Scale = Vector3.One * (hero.Definition.ModelScale * 0.92f);
-		_portraitModelRoot.Position = new Vector3(0f, hero.Definition.ModelYOffset - (hero.Definition.CollisionHeight * 0.52f), 0f);
-		_portraitModelRoot.RotationDegrees = new Vector3(0f, hero.Definition.ModelRotationY, 0f);
+		_portraitModelRoot.Position = hero.Definition.ModelOffset + hero.Definition.PortraitSettings.ModelOffset - new Vector3(0f, hero.Definition.CollisionHeight * 0.52f, 0f);
+		_portraitModelRoot.RotationDegrees = hero.Definition.ModelRotationDegrees;
 		_portraitSceneRoot.AddChild(_portraitModelRoot);
 
 		PlayPortraitAnimation(_portraitModelRoot, hero.Definition.IdleAnimations);
-		FitPortraitCamera(_portraitModelRoot, hero.Definition.CollisionHeight);
+		FitPortraitCamera(hero.Definition, _portraitModelRoot, hero.Definition.CollisionHeight);
 		_portraitModelKey = portraitKey;
 		_portraitSpinAngle = 0f;
 		return true;
@@ -1359,10 +1365,23 @@ public partial class GameHUD : CanvasLayer
 		_portraitSpinAngle = 0f;
 	}
 
-	void FitPortraitCamera(Node3D modelRoot, float fallbackHeight)
+	void FitPortraitCamera(HeroDefinition definition, Node3D modelRoot, float fallbackHeight)
 	{
 		if (_portraitCamera == null)
 			return;
+
+        var portraitSettings = definition.PortraitSettings;
+        bool hasCustomCamera = portraitSettings.CameraFov > 0f ||
+            portraitSettings.CameraOffset != Vector3.Zero ||
+            portraitSettings.LookAtOffset != Vector3.Zero;
+
+        if (hasCustomCamera)
+        {
+            _portraitCamera.Fov = portraitSettings.CameraFov > 0f ? portraitSettings.CameraFov : 14f;
+            _portraitCamera.Position = portraitSettings.CameraOffset;
+            _portraitCamera.LookAt(portraitSettings.LookAtOffset, Vector3.Up);
+            return;
+        }
 
 		float targetHeight = Mathf.Max(1.2f, fallbackHeight);
 		if (TryGetPortraitBounds(modelRoot, out var bounds))

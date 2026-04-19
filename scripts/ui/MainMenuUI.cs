@@ -211,7 +211,7 @@ public partial class MainMenuUI : Control
 
     void OnPlayPressed()
     {
-        GameManager.Instance?.LoadGameScene();
+        GameManager.Instance?.LoadHeroSelectScene();
     }
 
     void OnLogicFlowPressed()

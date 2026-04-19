@@ -7,10 +7,14 @@ namespace AetherSurge.Core;
 public partial class GameManager : Node
 {
     public static GameManager? Instance { get; private set; }
+    const string HeroSelectScenePath = "res://scenes/HeroSelect.tscn";
+    const string GameScenePath = "res://scenes/Game.tscn";
+    const string MainMenuScenePath = "res://scenes/MainMenu.tscn";
 
     /// <summary>World positions for Radiant/Dire fountain spawns. Updated from scene markers (e.g. RadiantSpawn/DireSpawn) when present.</summary>
     public Vector3 RadiantSpawnPosition { get; set; } = GameConfig.RadiantFountain;
     public Vector3 DireSpawnPosition { get; set; } = GameConfig.DireFountain;
+    public string SelectedHeroId { get; private set; } = "";
 
     public Vector3 GetSpawnPosition(Team team) => team switch
     {
@@ -142,15 +146,27 @@ public partial class GameManager : Node
         SetPhase(GamePhase.Playing);
     }
 
+    public void SetSelectedHero(string heroId)
+    {
+        SelectedHeroId = heroId ?? "";
+    }
+
+    public void LoadHeroSelectScene()
+    {
+        SetPhase(GamePhase.HeroSelect);
+        GetTree().ChangeSceneToFile(HeroSelectScenePath);
+    }
+
     public void LoadGameScene()
     {
-        GetTree().ChangeSceneToFile("res://scenes/Game.tscn");
+        SetPhase(GamePhase.PreGame);
+        GetTree().ChangeSceneToFile(GameScenePath);
     }
 
     public void LoadMainMenu()
     {
         SetPhase(GamePhase.MainMenu);
-        GetTree().ChangeSceneToFile("res://scenes/MainMenu.tscn");
+        GetTree().ChangeSceneToFile(MainMenuScenePath);
     }
 
     void UpdateDayNightState()

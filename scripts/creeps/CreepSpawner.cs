@@ -1,5 +1,6 @@
 using Godot;
 using AetherSurge.Core;
+using System.Collections.Generic;
 
 namespace AetherSurge.Creeps;
 
@@ -11,6 +12,8 @@ public partial class CreepSpawner : Node3D
     float _spawnTimer;
     int _waveCount;
     Node3D? _creepContainer;
+    readonly Dictionary<Lane, Vector3[]> _laneWaypoints = new();
+    readonly Dictionary<Lane, Vector3> _laneSpawnPositions = new();
 
     // Track barracks status for super creeps
     readonly bool[] _meleeBarracksDown = new bool[3];
@@ -44,16 +47,9 @@ public partial class CreepSpawner : Node3D
     void SpawnLaneWave(Lane lane)
     {
         int laneIndex = (int)lane;
-        Vector3[] waypoints = Team == Team.Radiant
-            ? GameConfig.RadiantLaneWaypoints[laneIndex]
-            : GameConfig.DireLaneWaypoints[laneIndex];
+        Vector3[] waypoints = ResolveLaneWaypoints(lane, laneIndex);
 
-        var gm = GameManager.Instance;
-        Vector3 radiantBase = gm?.RadiantSpawnPosition ?? GameConfig.RadiantFountain;
-        Vector3 direBase = gm?.DireSpawnPosition ?? GameConfig.DireFountain;
-        Vector3 spawnPos = Team == Team.Radiant
-            ? radiantBase + new Vector3(5, 0, 5)
-            : direBase - new Vector3(5, 0, 5);
+        Vector3 spawnPos = ResolveLaneSpawnPosition(lane, waypoints);
 
         // Melee creeps
         bool useSuper = _meleeBarracksDown[laneIndex];
@@ -166,5 +162,47 @@ public partial class CreepSpawner : Node3D
         int idx = (int)lane;
         if (isMelee) _meleeBarracksDown[idx] = true;
         else _rangedBarracksDown[idx] = true;
+    }
+
+    public void SetLaneRoute(Lane lane, Vector3[] waypoints)
+    {
+        if (waypoints == null || waypoints.Length == 0)
+        {
+            _laneWaypoints.Remove(lane);
+            return;
+        }
+
+        _laneWaypoints[lane] = (Vector3[])waypoints.Clone();
+    }
+
+    public void SetLaneSpawnPosition(Lane lane, Vector3 position)
+    {
+        _laneSpawnPositions[lane] = position;
+    }
+
+    Vector3[] ResolveLaneWaypoints(Lane lane, int laneIndex)
+    {
+        if (_laneWaypoints.TryGetValue(lane, out Vector3[]? customWaypoints) && customWaypoints.Length > 0)
+            return customWaypoints;
+
+        return Team == Team.Radiant
+            ? GameConfig.RadiantLaneWaypoints[laneIndex]
+            : GameConfig.DireLaneWaypoints[laneIndex];
+    }
+
+    Vector3 ResolveLaneSpawnPosition(Lane lane, Vector3[] waypoints)
+    {
+        if (_laneSpawnPositions.TryGetValue(lane, out Vector3 customSpawn))
+            return customSpawn;
+
+        if (waypoints.Length > 0)
+            return waypoints[0];
+
+        var gm = GameManager.Instance;
+        Vector3 radiantBase = gm?.RadiantSpawnPosition ?? GameConfig.RadiantFountain;
+        Vector3 direBase = gm?.DireSpawnPosition ?? GameConfig.DireFountain;
+        return Team == Team.Radiant
+            ? radiantBase + new Vector3(5, 0, 5)
+            : direBase - new Vector3(5, 0, 5);
     }
 }

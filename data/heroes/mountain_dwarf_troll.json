@@ -1,0 +1,116 @@
+{
+  "identity": {
+    "heroId": "mountain_dwarf_troll",
+    "displayName": "Gorrak",
+    "title": "The Mountain Dwarf Troll",
+    "description": "Deep beneath the Ironspine Mountains, where magma rivers carve through ancient stone, the dwarf-troll clans have warred for centuries. Gorrak was born between worlds and forged that exile into brutal strength. He turns every battlefield into a proving ground and every victory into a warning.",
+    "roles": ["Carry", "Offlaner"]
+  },
+  "visuals": {
+    "iconPath": "",
+    "minimapIconPath": "",
+    "modelPath": "res://assets/units/heroes/Mountain Dwarf Troll/Mountain Dwarf Troll.glb",
+    "modelScale": 2.4,
+    "modelOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "modelRotationDegrees": { "x": 0.0, "y": 180.0, "z": 0.0 },
+    "spawnOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "collisionRadius": 1.0,
+    "collisionHeight": 3.6,
+    "attackProjectile": {
+      "scenePath": "",
+      "scale": 1.0,
+      "speed": 0.0,
+      "launchHeight": 0.0
+    }
+  },
+  "combat": {
+    "primaryAttribute": "Strength",
+    "attackType": "Melee",
+    "defenseType": "Hero",
+    "canFly": false,
+    "turnRate": 0.6,
+    "attackRange": 5.0,
+    "attackRadius": 1.6
+  },
+  "stats": {
+    "baseStrength": 25.0,
+    "baseAgility": 14.0,
+    "baseIntelligence": 12.0,
+    "strengthGain": 3.4,
+    "agilityGain": 1.4,
+    "intelligenceGain": 1.0,
+    "baseHealth": 200.0,
+    "baseMana": 75.0,
+    "baseMoveSpeed": 8.5,
+    "baseAttackDamage": 38.0,
+    "baseAttackSpeed": 1.7,
+    "baseArmor": 3.0,
+    "baseHpRegen": 1.0,
+    "baseManaRegen": 0.5
+  },
+  "abilities": {
+    "ids": ["raging_cleave", "stone_skin", "ground_slam", "berserkers_fury"]
+  },
+  "portrait": {
+    "useLivePortrait": true,
+    "texturePath": "",
+    "modelOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "cameraOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "lookAtOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "cameraFov": 0.0
+  },
+  "animations": {
+    "idle": [
+      "aulus_warrior_of_ferocity_in_game_fight_idle",
+      "aulus_warrior_of_ferocity_in_game_fight_idle2",
+      "aulus_warrior_of_ferocity_in_game_fight_idle3"
+    ],
+    "run": [
+      "aulus_warrior_of_ferocity_in_game_run",
+      "aulus_warrior_of_ferocity_in_game_run2"
+    ],
+    "jump": [],
+    "landing": ["aulus_warrior_of_ferocity_in_game_landing"],
+    "attack": [
+      "aulus_warrior_of_ferocity_in_game_attack1",
+      "aulus_warrior_of_ferocity_in_game_attack2",
+      "aulus_warrior_of_ferocity_in_game_attack3",
+      "aulus_warrior_of_ferocity_in_game_attack4",
+      "aulus_warrior_of_ferocity_in_game_attack5",
+      "aulus_warrior_of_ferocity_in_game_attack6"
+    ],
+    "death": "aulus_warrior_of_ferocity_in_game_dead",
+    "skill1": [
+      "aulus_warrior_of_ferocity_in_game_skill1_1",
+      "aulus_warrior_of_ferocity_in_game_skill1_2",
+      "aulus_warrior_of_ferocity_in_game_skill1_3"
+    ],
+    "skill2": [
+      "aulus_warrior_of_ferocity_in_game_skill2",
+      "aulus_warrior_of_ferocity_in_game_skill2_1"
+    ],
+    "skill3": [
+      "aulus_warrior_of_ferocity_in_game_skill3",
+      "aulus_warrior_of_ferocity_in_game_skill3_1"
+    ],
+    "ultimate": [
+      "aulus_warrior_of_ferocity_in_game_skill3",
+      "aulus_warrior_of_ferocity_in_game_skill3_1"
+    ],
+    "spawn": "aulus_warrior_of_ferocity_in_game_landing",
+    "recall": "aulus_warrior_of_ferocity_in_game_recall",
+    "stun": "aulus_warrior_of_ferocity_in_game_verigo",
+    "taunt": "aulus_warrior_of_ferocity_in_game_taunt01"
+  },
+  "audio": {
+    "attack": [],
+    "footsteps": [],
+    "skill1": [],
+    "skill2": [],
+    "skill3": [],
+    "ultimate": [],
+    "death": [],
+    "spawn": [],
+    "taunt": []
+  }
+}

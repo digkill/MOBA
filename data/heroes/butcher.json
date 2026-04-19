@@ -1,0 +1,104 @@
+{
+  "identity": {
+    "heroId": "butcher",
+    "displayName": "Butcher of the Damned",
+    "title": "The Carrion Hook",
+    "description": "A damned butcher who drags prey out of position, rots everything around him, and grows tougher with every fresh corpse.",
+    "roles": ["Offlaner", "Support"]
+  },
+  "visuals": {
+    "iconPath": "",
+    "minimapIconPath": "",
+    "modelPath": "res://assets/units/heroes/Butcher of the Damned/Butcher of the Damned.glb",
+    "modelScale": 4.0,
+    "modelOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "modelRotationDegrees": { "x": 0.0, "y": 180.0, "z": 0.0 },
+    "spawnOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "collisionRadius": 1.0,
+    "collisionHeight": 3.4,
+    "attackProjectile": {
+      "scenePath": "",
+      "scale": 1.0,
+      "speed": 0.0,
+      "launchHeight": 0.0
+    }
+  },
+  "combat": {
+    "primaryAttribute": "Strength",
+    "attackType": "Melee",
+    "defenseType": "Hero",
+    "canFly": false,
+    "turnRate": 0.58,
+    "attackRange": 5.0,
+    "attackRadius": 1.6
+  },
+  "stats": {
+    "baseStrength": 24.0,
+    "baseAgility": 14.0,
+    "baseIntelligence": 16.0,
+    "strengthGain": 3.0,
+    "agilityGain": 1.4,
+    "intelligenceGain": 1.8,
+    "baseHealth": 200.0,
+    "baseMana": 75.0,
+    "baseMoveSpeed": 8.0,
+    "baseAttackDamage": 30.0,
+    "baseAttackSpeed": 1.7,
+    "baseArmor": 1.0,
+    "baseHpRegen": 1.0,
+    "baseManaRegen": 0.5
+  },
+  "abilities": {
+    "ids": ["meat_hook", "rot", "flesh_heap", "dismember"]
+  },
+  "portrait": {
+    "useLivePortrait": true,
+    "texturePath": "",
+    "modelOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "cameraOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "lookAtOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "cameraFov": 0.0
+  },
+  "animations": {
+    "idle": ["Armature|Running"],
+    "run": ["Armature|Right_Hand_Sword_Slash"],
+    "walk": ["Armature|"],
+    "jump": ["Armature|Basic_Jump"],
+    "landing": ["Armature|Fall3"],
+    "attack": [
+      "Armature|Basic_Jump",
+      "Armature|Breakdance_1990"
+    ],
+    "death": "Armature|Fall3",
+    "skill1": [
+      "Armature|Stand_Dodge"
+    ],
+    "skill2": [
+      "Armature|Zombie_Scream",
+      "Armature|Skill_03"
+    ],
+    "skill3": [
+      "Armature|Stand_Dodge",
+      "Armature|Idle"
+    ],
+    "ultimate": [
+      "Armature|Weapon_Combo_2",
+      "Armature|Zombie_Scream"
+    ],
+    "spawn": "Armature|Idle",
+    "recall": "Armature|Victory_Cheer",
+    "stun": "Armature|Stand_Dodge",
+    "taunt": "Armature|Victory_Cheer"
+  },
+  "audio": {
+    "attack": [],
+    "footsteps": [],
+    "skill1": [],
+    "skill2": [],
+    "skill3": [],
+    "ultimate": [],
+    "death": [],
+    "spawn": [],
+    "taunt": []
+  }
+}

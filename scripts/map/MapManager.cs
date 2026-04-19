@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
 using AetherSurge.Core;
 using AetherSurge.Structures;
 using AetherSurge.Creeps;
@@ -363,6 +364,51 @@ public partial class MapManager : Node3D
         _direSpawner.Name = "DireCreepSpawner";
         _direSpawner.Team = Team.Dire;
         AddChild(_direSpawner);
+
+        ConfigureLaneRoutesFromScene();
+    }
+
+    void ConfigureLaneRoutesFromScene()
+    {
+        var root = GetParent<Node3D>();
+        if (root == null || _radiantSpawner == null || _direSpawner == null)
+            return;
+
+        var middleLine = root.GetNodeOrNull<Path3D>("MiddleLine");
+        if (middleLine == null || middleLine.Curve == null)
+            return;
+
+        Vector3[] sampledPoints = SamplePathPoints(middleLine);
+        if (sampledPoints.Length < 2)
+            return;
+
+        _radiantSpawner.SetLaneRoute(Lane.Mid, sampledPoints);
+        _radiantSpawner.SetLaneSpawnPosition(Lane.Mid, sampledPoints[0]);
+
+        Vector3[] reversedPoints = sampledPoints.Reverse().ToArray();
+        _direSpawner.SetLaneRoute(Lane.Mid, reversedPoints);
+        _direSpawner.SetLaneSpawnPosition(Lane.Mid, reversedPoints[0]);
+    }
+
+    Vector3[] SamplePathPoints(Path3D path)
+    {
+        Curve3D? curve = path.Curve;
+        if (curve == null)
+            return Array.Empty<Vector3>();
+
+        var baked = curve.GetBakedPoints();
+        if (baked.Length >= 2)
+            return baked.Select(point => path.ToGlobal(point)).ToArray();
+
+        if (curve.PointCount >= 2)
+        {
+            var points = new Vector3[curve.PointCount];
+            for (int i = 0; i < curve.PointCount; i++)
+                points[i] = path.ToGlobal(curve.GetPointPosition(i));
+            return points;
+        }
+
+        return Array.Empty<Vector3>();
     }
 
     void SetupMapVisuals()
