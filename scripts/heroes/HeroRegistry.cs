@@ -18,6 +18,7 @@ public static class HeroRegistry
     };
 
     static readonly Dictionary<string, HeroDefinition> Heroes = new(StringComparer.OrdinalIgnoreCase);
+    static readonly Dictionary<string, string> HeroJsonPaths = new(StringComparer.OrdinalIgnoreCase);
     static bool _loaded;
     static string _defaultHeroId = "mountain_dwarf_troll";
     static string _defaultPlayerHeroId = "magma_lord";
@@ -60,6 +61,20 @@ public static class HeroRegistry
         return Heroes.Values.First();
     }
 
+    public static string? GetJsonPath(string heroId)
+    {
+        EnsureLoaded();
+        return HeroJsonPaths.GetValueOrDefault(heroId);
+    }
+
+    public static void Reload()
+    {
+        _loaded = false;
+        Heroes.Clear();
+        HeroJsonPaths.Clear();
+        EnsureLoaded();
+    }
+
     public static void EnsureLoaded()
     {
         if (_loaded)
@@ -67,6 +82,7 @@ public static class HeroRegistry
 
         _loaded = true;
         Heroes.Clear();
+        HeroJsonPaths.Clear();
 
         if (!TryLoadCatalog())
             LoadBuiltInFallbacks();
@@ -103,6 +119,7 @@ public static class HeroRegistry
                 continue;
 
             Heroes[hero.HeroId] = hero;
+            HeroJsonPaths[hero.HeroId] = heroPath;
         }
 
         if (Heroes.Count == 0)
@@ -219,6 +236,8 @@ public static class HeroRegistry
                 UseLivePortrait = dto.Portrait.UseLivePortrait,
                 TexturePath = dto.Portrait.TexturePath ?? "",
                 ModelOffset = dto.Portrait.ModelOffset.ToVector3(),
+                ModelRotationDegrees = dto.Portrait.ModelRotationDegrees.ToVector3(),
+                ModelScaleMultiplier = dto.Portrait.ModelScaleMultiplier > 0f ? dto.Portrait.ModelScaleMultiplier : 0.92f,
                 CameraOffset = dto.Portrait.CameraOffset.ToVector3(),
                 LookAtOffset = dto.Portrait.LookAtOffset.ToVector3(),
                 CameraFov = dto.Portrait.CameraFov
@@ -368,6 +387,8 @@ public static class HeroRegistry
         public bool UseLivePortrait { get; set; } = true;
         public string TexturePath { get; set; } = "";
         public Vector3Dto ModelOffset { get; set; } = new();
+        public Vector3Dto ModelRotationDegrees { get; set; } = new();
+        public float ModelScaleMultiplier { get; set; } = 0.92f;
         public Vector3Dto CameraOffset { get; set; } = new();
         public Vector3Dto LookAtOffset { get; set; } = new();
         public float CameraFov { get; set; }

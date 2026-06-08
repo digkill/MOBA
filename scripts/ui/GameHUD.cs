@@ -8,8 +8,9 @@ using AetherSurge.Structures;
 namespace AetherSurge.UI;
 
 /// <summary>
-/// Desktop-first MOBA HUD inspired by Dota 2: minimap wing, portrait/stats core, abilities, inventory.
-/// Mobile keeps a simpler compact layout.
+/// Dota 2-style gameplay HUD (compact bottom bar).
+/// Layout: [Minimap] [Portrait + thin HP/MP] [Abilities QWER + DF] [Inventory 6 + backpack].
+/// Verbose stats moved to on-demand portrait details. Mobile uses separate compact layout.
 /// </summary>
 public partial class GameHUD : CanvasLayer
 {
@@ -71,8 +72,17 @@ public partial class GameHUD : CanvasLayer
 	Panel? _gameOverPanel;
 	Label? _gameOverLabel;
 
+	// Dota 2-style compact HUD dimensions (desktop)
+	const int BottomHudHeight = 168;   // slightly raised (less height) so more gameplay area is visible
+	const int MinimapFrameSize = 196;
+	const int PortraitFrameSize = 82;
+	const int AbilityTileSize = 62;
+	const int ItemSlotSize = 48;
+	const int BackpackSlotSize = 34;
+
 	[Signal] public delegate void ShopRequestedEventHandler();
 	[Signal] public delegate void ItemSlotRequestedEventHandler(int slot);
+	[Signal] public delegate void HeroPortraitPressedEventHandler();
 
 	public override void _Ready()
 	{
@@ -158,11 +168,11 @@ public partial class GameHUD : CanvasLayer
 	{
 		var panel = new PanelContainer();
 		panel.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-		panel.CustomMinimumSize = new Vector2(0, 42);
+		panel.CustomMinimumSize = new Vector2(0, 30);
 		panel.MouseFilter = Control.MouseFilterEnum.Ignore;
 		panel.AddThemeStyleboxOverride("panel", MakePanelStyle(
-			new Color(0.08f, 0.09f, 0.12f, 0.82f),
-			new Color(0.30f, 0.27f, 0.18f, 0.45f),
+			new Color(0.06f, 0.065f, 0.08f, 0.88f),
+			new Color(0.28f, 0.24f, 0.16f, 0.50f),
 			0, 0, 0, 0,
 			1, 0, 1, 0,
 			0, 0, 0, 0));
@@ -170,86 +180,67 @@ public partial class GameHUD : CanvasLayer
 
 		var bar = new HBoxContainer();
 		bar.Alignment = BoxContainer.AlignmentMode.Center;
-		bar.AddThemeConstantOverride("separation", 18);
+		bar.AddThemeConstantOverride("separation", 14);
 		panel.AddChild(bar);
 
-		var radiantKills = CreateHeaderTeamLabel("Radiant: 0", new Color(0.30f, 0.95f, 0.45f));
+		var radiantKills = CreateHeaderTeamLabel("Radiant 0", new Color(0.28f, 0.92f, 0.42f));
 		bar.AddChild(radiantKills);
 		bar.AddChild(CreateFlexibleSpacer());
 
-		_clockLabel = CreateHeaderStatLabel("00:00", 20, Colors.White);
+		_clockLabel = CreateHeaderStatLabel("00:00", 18, Colors.White);
 		bar.AddChild(_clockLabel);
 
-		_dayNightLabel = CreateHeaderStatLabel("DAY", 14, new Color(1f, 0.86f, 0.45f));
+		_dayNightLabel = CreateHeaderStatLabel("DAY", 12, new Color(1f, 0.88f, 0.42f));
 		bar.AddChild(_dayNightLabel);
 
 		bar.AddChild(CreateFlexibleSpacer());
 
-		_killsLabel = CreateHeaderStatLabel("0 - 0", 20, Colors.White);
+		_killsLabel = CreateHeaderStatLabel("0 - 0", 18, Colors.White);
 		bar.AddChild(_killsLabel);
 
 		bar.AddChild(CreateFlexibleSpacer());
 
-		var direKills = CreateHeaderTeamLabel("Dire: 0", new Color(1f, 0.38f, 0.38f));
+		var direKills = CreateHeaderTeamLabel("Dire 0", new Color(0.96f, 0.36f, 0.36f));
 		bar.AddChild(direKills);
+
+		var hint = CreateLabel("  TAB scoreboard", 9, new Color(0.45f, 0.45f, 0.42f));
+		bar.AddChild(hint);
 	}
 
 	void BuildDesktopBottomPanel(Control root)
 	{
-		const int bottomHeight = 360;
-
 		var bottom = new MarginContainer();
 		bottom.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
-		bottom.OffsetTop = -bottomHeight;
-		bottom.AddThemeConstantOverride("margin_left", 10);
-		bottom.AddThemeConstantOverride("margin_right", 10);
-		bottom.AddThemeConstantOverride("margin_bottom", 10);
+		bottom.OffsetTop = -BottomHudHeight;
+		bottom.AddThemeConstantOverride("margin_left", 8);
+		bottom.AddThemeConstantOverride("margin_right", 8);
+		bottom.AddThemeConstantOverride("margin_bottom", 4);   // raised a bit
 		root.AddChild(bottom);
 
 		var shell = new PanelContainer();
-		shell.CustomMinimumSize = new Vector2(0, bottomHeight - 10);
+		shell.CustomMinimumSize = new Vector2(0, BottomHudHeight - 8);
 		shell.AddThemeStyleboxOverride("panel", MakePanelStyle(
-			new Color(0.11f, 0.12f, 0.16f, 0.92f),
-			new Color(0.62f, 0.52f, 0.28f, 0.56f),
-			16, 16, 16, 16,
-			2, 2, 2, 2,
-			10, 10, 10, 10));
+			new Color(0.09f, 0.095f, 0.11f, 0.94f),
+			new Color(0.48f, 0.40f, 0.22f, 0.62f),
+			6, 6, 6, 6,
+			1, 1, 1, 1,
+			6, 6, 6, 6));
 		bottom.AddChild(shell);
 
 		var layout = new HBoxContainer();
-		layout.AddThemeConstantOverride("separation", 12);
+		layout.AddThemeConstantOverride("separation", 6);
 		shell.AddChild(layout);
 
-		BuildMinimapWing(layout);
-		BuildCenterWing(layout);
-		BuildInventoryWing(layout);
+		BuildMinimapWingCompact(layout);
 
-		var overlayHost = new CenterContainer();
-		overlayHost.SetAnchorsPreset(Control.LayoutPreset.TopWide);
-		overlayHost.OffsetLeft = 0;
-		overlayHost.OffsetTop = -52;
-		overlayHost.OffsetRight = 0;
-		overlayHost.OffsetBottom = -8;
-		overlayHost.MouseFilter = Control.MouseFilterEnum.Ignore;
-		bottom.AddChild(overlayHost);
+		// Small spacer so the portrait + stats block is shifted a bit to the right from the minimap
+		var minimapToPortraitSpacer = new Control();
+		minimapToPortraitSpacer.CustomMinimumSize = new Vector2(16, 0);
+		layout.AddChild(minimapToPortraitSpacer);
 
-		var overlayPanel = new PanelContainer();
-		overlayPanel.CustomMinimumSize = new Vector2(360, 40);
-		overlayPanel.MouseFilter = Control.MouseFilterEnum.Ignore;
-		overlayPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(
-			new Color(0.08f, 0.09f, 0.12f, 0.78f),
-			new Color(0.58f, 0.48f, 0.24f, 0.52f),
-			10, 10, 10, 10,
-			1, 1, 1, 1,
-			8, 8, 6, 6));
-		overlayHost.AddChild(overlayPanel);
-
-		_overlayStatusEffectsRow = new HBoxContainer();
-		_overlayStatusEffectsRow.Alignment = BoxContainer.AlignmentMode.Center;
-		_overlayStatusEffectsRow.AddThemeConstantOverride("separation", 8);
-		_overlayStatusEffectsRow.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
-		_overlayStatusEffectsRow.Visible = false;
-		overlayPanel.AddChild(_overlayStatusEffectsRow);
+		BuildCompactPortraitWing(layout);
+		BuildDotaAbilitiesHost(layout);
+		BuildCompactInventoryWing(layout);
 	}
 
 	void BuildMobileBottomPanel(Control root)
@@ -309,71 +300,348 @@ public partial class GameHUD : CanvasLayer
 		rightBox.AddChild(shopBtn);
 	}
 
-	void BuildMinimapWing(HBoxContainer layout)
+	void BuildMinimapWingCompact(HBoxContainer layout)
 	{
 		var wing = new VBoxContainer();
-		wing.CustomMinimumSize = new Vector2(250, 0);
-		wing.AddThemeConstantOverride("separation", 8);
+		wing.CustomMinimumSize = new Vector2(204, 0);
+		wing.AddThemeConstantOverride("separation", 4);
 		layout.AddChild(wing);
 
-		wing.AddChild(CreateSectionHeader("MAP"));
-
 		var minimapFrame = new PanelContainer();
-		minimapFrame.CustomMinimumSize = new Vector2(226, 226);
+		minimapFrame.CustomMinimumSize = new Vector2(MinimapFrameSize, MinimapFrameSize);
 		minimapFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(
-			new Color(0.10f, 0.11f, 0.08f, 0.98f),
-			new Color(0.46f, 0.38f, 0.20f, 0.65f),
-			12, 12, 12, 12,
+			new Color(0.08f, 0.085f, 0.07f, 0.98f),
+			new Color(0.42f, 0.36f, 0.18f, 0.70f),
+			4, 4, 4, 4,
 			2, 2, 2, 2,
-			6, 6, 6, 6));
+			3, 3, 3, 3));
 		wing.AddChild(minimapFrame);
 
 		_minimapHost = new Control();
-		_minimapHost.CustomMinimumSize = new Vector2(214, 214);
+		_minimapHost.CustomMinimumSize = new Vector2(MinimapFrameSize - 6, MinimapFrameSize - 6);
 		_minimapHost.MouseFilter = Control.MouseFilterEnum.Pass;
 		minimapFrame.AddChild(_minimapHost);
 
 		var footer = new HBoxContainer();
-		footer.AddThemeConstantOverride("separation", 8);
+		footer.AddThemeConstantOverride("separation", 4);
 		wing.AddChild(footer);
 
-		var mapHint = CreateLabel("LMB camera  RMB move", 12, new Color(0.78f, 0.78f, 0.72f));
+		var mapHint = CreateLabel("LMB / RMB", 10, new Color(0.72f, 0.72f, 0.68f));
 		mapHint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		footer.AddChild(mapHint);
 
-		var shopBtn = CreateHudButton("SHOP [B]", new Vector2(100, 32), new Color(0.42f, 0.33f, 0.18f, 1f));
+		var shopBtn = CreateHudButton("SHOP", new Vector2(52, 20), new Color(0.38f, 0.30f, 0.16f, 1f));
+		shopBtn.AddThemeFontSizeOverride("font_size", 11);
 		shopBtn.Pressed += () => EmitSignal(SignalName.ShopRequested);
 		footer.AddChild(shopBtn);
 	}
 
-	void BuildCenterWing(HBoxContainer layout)
+	void BuildCompactPortraitWing(HBoxContainer layout)
 	{
-		var wing = new HBoxContainer();
-		wing.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-		wing.Alignment = BoxContainer.AlignmentMode.Begin;
-		wing.AddThemeConstantOverride("separation", 12);
+		var wing = new VBoxContainer();
+		wing.CustomMinimumSize = new Vector2(102, 0);
+		wing.AddThemeConstantOverride("separation", 2);
+		wing.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 		layout.AddChild(wing);
 
-		BuildPortraitPanel(wing);
-		BuildHeroStatsPanel(wing);
+		// Small hero name (was missing in previous compact version)
+		_heroNameLabel = CreateLabel("", 9, new Color(0.92f, 0.90f, 0.85f));
+		_heroNameLabel.HorizontalAlignment = HorizontalAlignment.Center;
+		wing.AddChild(_heroNameLabel);
 
-		var abilitiesHost = new VBoxContainer();
-		abilitiesHost.CustomMinimumSize = new Vector2(760, 0);
-		abilitiesHost.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-		abilitiesHost.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-		abilitiesHost.AddThemeConstantOverride("separation", 8);
-		wing.AddChild(abilitiesHost);
+		// Portrait frame
+		var frame = new PanelContainer();
+		frame.CustomMinimumSize = new Vector2(PortraitFrameSize, PortraitFrameSize);
+		frame.AddThemeStyleboxOverride("panel", MakePanelStyle(
+			new Color(0.10f, 0.105f, 0.12f, 1f),
+			new Color(0.52f, 0.44f, 0.24f, 0.65f),
+			4, 4, 4, 4,
+			2, 2, 2, 2,
+			2, 2, 2, 2));
+		wing.AddChild(frame);
 
+		var portraitBox = new Control();
+		portraitBox.CustomMinimumSize = new Vector2(PortraitFrameSize - 4, PortraitFrameSize - 4);
+		portraitBox.ClipContents = true;
+		frame.AddChild(portraitBox);
+
+		var bg = new ColorRect();
+		bg.Color = new Color(0.14f, 0.14f, 0.16f, 1f);
+		bg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		portraitBox.AddChild(bg);
+
+		_portraitTexture = new TextureRect();
+		_portraitTexture.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_portraitTexture.StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered;
+		_portraitTexture.ExpandMode = TextureRect.ExpandModeEnum.FitWidthProportional;
+		_portraitTexture.Visible = false;
+		portraitBox.AddChild(_portraitTexture);
+		BuildLivePortraitViewport(portraitBox);
+
+		_portraitFallbackLabel = CreateLabel("?", 30, new Color(0.92f, 0.82f, 0.55f));
+		_portraitFallbackLabel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_portraitFallbackLabel.HorizontalAlignment = HorizontalAlignment.Center;
+		_portraitFallbackLabel.VerticalAlignment = VerticalAlignment.Center;
+		portraitBox.AddChild(_portraitFallbackLabel);
+
+		_portraitLevelBadge = CreateLabel("1", 12, Colors.White);
+		_portraitLevelBadge.HorizontalAlignment = HorizontalAlignment.Center;
+		_portraitLevelBadge.VerticalAlignment = VerticalAlignment.Center;
+		_portraitLevelBadge.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
+		_portraitLevelBadge.OffsetLeft = -24;
+		_portraitLevelBadge.OffsetTop = -24;
+		_portraitLevelBadge.OffsetRight = -2;
+		_portraitLevelBadge.OffsetBottom = -2;
+		_portraitLevelBadge.AddThemeStyleboxOverride("normal", MakePanelStyle(
+			new Color(0.18f, 0.14f, 0.08f, 0.96f),
+			new Color(0.88f, 0.72f, 0.28f, 0.85f),
+			9, 9, 9, 9,
+			1, 1, 1, 1,
+			0, 0, 0, 0));
+		portraitBox.AddChild(_portraitLevelBadge);
+
+		// Clickable button for details (Dota-like: click portrait)
+		var portraitBtn = new Button();
+		portraitBtn.Flat = true;
+		portraitBtn.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		portraitBtn.Modulate = new Color(1, 1, 1, 0f);
+		portraitBtn.Pressed += () => EmitSignal(SignalName.HeroPortraitPressed);
+		portraitBox.AddChild(portraitBtn);
+
+		// HP bar + text row
+		var hpRow = new HBoxContainer();
+		hpRow.AddThemeConstantOverride("separation", 2);
+		wing.AddChild(hpRow);
+
+		_hpBar = CreateBar(new Color(0.20f, 0.82f, 0.28f));
+		_hpBar.CustomMinimumSize = new Vector2(PortraitFrameSize - 18, 6);
+		_hpBar.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+		hpRow.AddChild(_hpBar);
+
+		_hpText = CreateLabel("0", 8, new Color(0.75f, 0.95f, 0.75f));
+		hpRow.AddChild(_hpText);
+
+		// MP bar + text row
+		var mpRow = new HBoxContainer();
+		mpRow.AddThemeConstantOverride("separation", 2);
+		wing.AddChild(mpRow);
+
+		_mpBar = CreateBar(new Color(0.22f, 0.48f, 0.92f));
+		_mpBar.CustomMinimumSize = new Vector2(PortraitFrameSize - 18, 5);
+		_mpBar.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+		mpRow.AddChild(_mpBar);
+
+		_mpText = CreateLabel("0", 8, new Color(0.75f, 0.82f, 1f));
+		mpRow.AddChild(_mpText);
+
+		// Compact attributes (STR AGI INT) — very important for this game
+		var attrRow = new HBoxContainer();
+		attrRow.AddThemeConstantOverride("separation", 3);
+		wing.AddChild(attrRow);
+
+		_strengthLabel = CreateStatChipSmall("STR 0", new Color(0.85f, 0.38f, 0.32f));
+		attrRow.AddChild(_strengthLabel);
+
+		_agilityLabel = CreateStatChipSmall("AGI 0", new Color(0.28f, 0.82f, 0.45f));
+		attrRow.AddChild(_agilityLabel);
+
+		_intelligenceLabel = CreateStatChipSmall("INT 0", new Color(0.38f, 0.62f, 1f));
+		attrRow.AddChild(_intelligenceLabel);
+
+		// Gold + KDA row
+		var infoRow = new HBoxContainer();
+		infoRow.AddThemeConstantOverride("separation", 4);
+		wing.AddChild(infoRow);
+
+		_levelLabel = CreateLabel("LV1", 9, new Color(1f, 0.86f, 0.38f));
+		infoRow.AddChild(_levelLabel);
+
+		_goldLabel = CreateLabel("0", 11, new Color(1f, 0.88f, 0.32f));
+		infoRow.AddChild(_goldLabel);
+
+		var gLabel = CreateLabel("g", 9, new Color(0.82f, 0.74f, 0.38f));
+		infoRow.AddChild(gLabel);
+
+		_kdaLabel = CreateLabel("0/0/0", 8, new Color(0.82f, 0.82f, 0.78f));
+		infoRow.AddChild(_kdaLabel);
+
+		// Tiny XP bar at the very bottom of portrait area
+		_xpBar = CreateBar(new Color(0.65f, 0.28f, 0.92f));
+		_xpBar.CustomMinimumSize = new Vector2(PortraitFrameSize - 4, 3);
+		wing.AddChild(_xpBar);
+	}
+
+	// Smaller version of stat chip for the tight portrait area
+	Label CreateStatChipSmall(string text, Color accent)
+	{
+		var label = CreateLabel(text, 8, Colors.White);
+		label.AddThemeStyleboxOverride("normal", MakePanelStyle(
+			accent.Darkened(0.72f),
+			accent,
+			4, 4, 4, 4,
+			1, 1, 1, 1,
+			3, 3, 1, 1));
+		return label;
+	}
+
+	void BuildDotaAbilitiesHost(HBoxContainer layout)
+	{
+		var host = new VBoxContainer();
+		host.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		host.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+		host.AddThemeConstantOverride("separation", 4);
+		layout.AddChild(host);
+
+		// Small header row with points
 		var header = new HBoxContainer();
-		header.AddThemeConstantOverride("separation", 8);
-		abilitiesHost.AddChild(header);
+		header.AddThemeConstantOverride("separation", 6);
+		host.AddChild(header);
 
-		header.AddChild(CreateSectionHeader("ABILITIES"));
+		var title = CreateLabel("ABILITIES", 10, new Color(0.88f, 0.80f, 0.52f));
+		header.AddChild(title);
+
 		header.AddChild(CreateFlexibleSpacer());
-		_skillPointsLabel = CreateLabel("PTS 0", 12, new Color(1f, 0.86f, 0.45f));
+
+		_skillPointsLabel = CreateLabel("PTS 0", 11, new Color(1f, 0.88f, 0.36f));
 		header.AddChild(_skillPointsLabel);
 
-		BuildAbilityStrip(abilitiesHost, false);
+		// Status effects — compact icon row (Dota style) + small text rows for visibility
+		_overlayStatusEffectsRow = new HBoxContainer();
+		_overlayStatusEffectsRow.AddThemeConstantOverride("separation", 2);
+		_overlayStatusEffectsRow.Visible = false;
+		host.AddChild(_overlayStatusEffectsRow);
+
+		// Visible (but small) buff/debuff text rows so old status info is not lost
+		_buffEffectsRow = new HBoxContainer();
+		_buffEffectsRow.AddThemeConstantOverride("separation", 4);
+		_buffEffectsRow.Visible = false;
+		host.AddChild(_buffEffectsRow);
+
+		_debuffEffectsRow = new HBoxContainer();
+		_debuffEffectsRow.AddThemeConstantOverride("separation", 4);
+		_debuffEffectsRow.Visible = false;
+		host.AddChild(_debuffEffectsRow);
+
+		// The actual ability buttons row
+		BuildDotaAbilityRow(host);
+	}
+
+	void BuildDotaAbilityRow(Control parent)
+	{
+		var wrap = new HBoxContainer();
+		wrap.AddThemeConstantOverride("separation", 5);
+		wrap.Alignment = BoxContainer.AlignmentMode.Center;
+		parent.AddChild(wrap);
+
+		string[] hotkeys = { "Q", "W", "E", "R", "D", "F" };
+
+		for (int i = 0; i < hotkeys.Length; i++)
+		{
+			var slot = new VBoxContainer();
+			slot.CustomMinimumSize = new Vector2(AbilityTileSize, 0);
+			slot.AddThemeConstantOverride("separation", 2);
+			wrap.AddChild(slot);
+
+			var frame = new PanelContainer();
+			frame.CustomMinimumSize = new Vector2(AbilityTileSize, AbilityTileSize);
+			var baseColor = i == 3
+				? new Color(0.38f, 0.26f, 0.10f, 1f)   // ult goldish
+				: (i >= 4 ? new Color(0.13f, 0.13f, 0.15f, 1f) : new Color(0.18f, 0.20f, 0.24f, 1f));
+			frame.AddThemeStyleboxOverride("panel", MakePanelStyle(
+				baseColor,
+				i == 3 ? new Color(0.92f, 0.74f, 0.28f, 0.82f) : new Color(0.46f, 0.40f, 0.22f, 0.70f),
+				3, 3, 3, 3,
+				2, 2, 2, 2,
+				0, 0, 0, 0));
+			slot.AddChild(frame);
+			_abilityFrames[i] = frame;
+
+			var icon = new TextureRect();
+			icon.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+			icon.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
+			icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+			icon.MouseFilter = Control.MouseFilterEnum.Ignore;
+			frame.AddChild(icon);
+			_abilityIcons[i] = icon;
+
+			var cooldownOverlay = new RadialCooldownOverlay();
+			cooldownOverlay.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+			cooldownOverlay.OverlayColor = new Color(0f, 0f, 0f, 0.68f);
+			frame.AddChild(cooldownOverlay);
+			_abilityCooldownOverlays[i] = cooldownOverlay;
+
+			var cdLabel = CreateLabel("", 18, Colors.White);
+			cdLabel.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+			cdLabel.HorizontalAlignment = HorizontalAlignment.Center;
+			cdLabel.VerticalAlignment = VerticalAlignment.Center;
+			cdLabel.Visible = false;
+			cdLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
+			frame.AddChild(cdLabel);
+			_abilityCooldownOverlayLabels[i] = cdLabel;
+
+			var button = new Button();
+			button.Flat = true;
+			button.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+			button.Modulate = new Color(1, 1, 1, 0f);
+			button.Disabled = i >= 4;
+			if (i >= 4) button.MouseFilter = Control.MouseFilterEnum.Ignore;
+			frame.AddChild(button);
+			_abilityButtons[i] = button;
+
+			// Hotkey badge (Dota style - top left)
+			var keyBg = new PanelContainer();
+			keyBg.CustomMinimumSize = new Vector2(16, 14);
+			keyBg.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+			keyBg.OffsetLeft = 3;
+			keyBg.OffsetTop = 3;
+			keyBg.AddThemeStyleboxOverride("panel", MakePanelStyle(
+				new Color(0.06f, 0.06f, 0.07f, 0.92f),
+				new Color(0.42f, 0.38f, 0.28f, 0.6f),
+				2, 2, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0));
+			frame.AddChild(keyBg);
+
+			var keyLabel = CreateLabel(hotkeys[i], 9, new Color(0.96f, 0.94f, 0.86f));
+			keyLabel.HorizontalAlignment = HorizontalAlignment.Center;
+			keyLabel.VerticalAlignment = VerticalAlignment.Center;
+			keyBg.AddChild(keyLabel);
+
+			if (i < 4)
+			{
+				int abilityIndex = i;
+				button.Pressed += () => OnAbilityPressed(abilityIndex);
+
+				var learn = CreateHudButton("+", new Vector2(16, 16), new Color(0.72f, 0.56f, 0.18f, 1f));
+				learn.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+				learn.OffsetLeft = -18;
+				learn.OffsetTop = 2;
+				learn.OffsetRight = -2;
+				learn.Visible = false;
+				learn.AddThemeFontSizeOverride("font_size", 11);
+				learn.Pressed += () => OnSkillLearnPressed(abilityIndex);
+				frame.AddChild(learn);
+				_skillLearnButtons[i] = learn;
+
+				var lvl = CreateLabel("0/4", 8, new Color(0.95f, 0.90f, 0.72f));
+				lvl.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
+				lvl.OffsetLeft = -20;
+				lvl.OffsetTop = -14;
+				lvl.OffsetRight = -2;
+				lvl.OffsetBottom = -1;
+				lvl.HorizontalAlignment = HorizontalAlignment.Right;
+				frame.AddChild(lvl);
+				_skillLevelLabels[i] = lvl;
+			}
+
+			// Small name under (very muted, Dota rarely shows full names)
+			var nameLbl = CreateLabel(GetDefaultAbilityLabel(i), 9, new Color(0.72f, 0.70f, 0.66f));
+			nameLbl.HorizontalAlignment = HorizontalAlignment.Center;
+			slot.AddChild(nameLbl);
+			_abilityNameLabels[i] = nameLbl;
+
+			_abilityCooldowns[i] = CreateLabel("", 9, new Color(1f, 0.78f, 0.28f));
+			_abilityCooldowns[i].HorizontalAlignment = HorizontalAlignment.Center;
+			slot.AddChild(_abilityCooldowns[i]);
+		}
 	}
 
 	void BuildSkillsPanel(Control parent)
@@ -772,57 +1040,61 @@ public partial class GameHUD : CanvasLayer
 		}
 	}
 
-	void BuildInventoryWing(HBoxContainer layout)
+	void BuildCompactInventoryWing(HBoxContainer layout)
 	{
 		var wing = new VBoxContainer();
-		wing.CustomMinimumSize = new Vector2(320, 0);
-		wing.AddThemeConstantOverride("separation", 8);
+		wing.CustomMinimumSize = new Vector2(242, 0);
+		wing.AddThemeConstantOverride("separation", 3);
+		wing.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 		layout.AddChild(wing);
 
-		wing.AddChild(CreateSectionHeader("INVENTORY"));
+		var header = CreateLabel("INVENTORY", 9, new Color(0.88f, 0.80f, 0.52f));
+		wing.AddChild(header);
 
-		var inventoryPanel = new PanelContainer();
-		inventoryPanel.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-		inventoryPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(
-			new Color(0.09f, 0.10f, 0.12f, 0.96f),
-			new Color(0.34f, 0.30f, 0.20f, 0.45f),
-			14, 14, 14, 14,
+		var invPanel = new PanelContainer();
+		invPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(
+			new Color(0.085f, 0.09f, 0.105f, 0.96f),
+			new Color(0.38f, 0.32f, 0.18f, 0.55f),
+			4, 4, 4, 4,
 			1, 1, 1, 1,
-			10, 10, 10, 10));
-		wing.AddChild(inventoryPanel);
+			4, 4, 4, 4));
+		wing.AddChild(invPanel);
 
 		var content = new VBoxContainer();
-		content.AddThemeConstantOverride("separation", 8);
-		inventoryPanel.AddChild(content);
+		content.AddThemeConstantOverride("separation", 4);
+		invPanel.AddChild(content);
 
+		// Main 6 items - 2 rows x 3
 		var mainGrid = new GridContainer();
 		mainGrid.Columns = 3;
-		mainGrid.AddThemeConstantOverride("h_separation", 8);
-		mainGrid.AddThemeConstantOverride("v_separation", 8);
+		mainGrid.AddThemeConstantOverride("h_separation", 3);
+		mainGrid.AddThemeConstantOverride("v_separation", 3);
 		content.AddChild(mainGrid);
 
-		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot1, "1", new Vector2(88, 70), false));
-		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot2, "2", new Vector2(88, 70), false));
-		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot3, "3", new Vector2(88, 70), false));
-		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot4, "4", new Vector2(88, 70), false));
-		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot5, "5", new Vector2(88, 70), false));
-		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot6, "6", new Vector2(88, 70), false));
+		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot1, "1", new Vector2(ItemSlotSize, ItemSlotSize), false));
+		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot2, "2", new Vector2(ItemSlotSize, ItemSlotSize), false));
+		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot3, "3", new Vector2(ItemSlotSize, ItemSlotSize), false));
+		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot4, "4", new Vector2(ItemSlotSize, ItemSlotSize), false));
+		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot5, "5", new Vector2(ItemSlotSize, ItemSlotSize), false));
+		mainGrid.AddChild(CreateItemSlot(ItemSlot.Slot6, "6", new Vector2(ItemSlotSize, ItemSlotSize), false));
 
-		var supportRow = new HBoxContainer();
-		supportRow.AddThemeConstantOverride("separation", 8);
-		content.AddChild(supportRow);
-		supportRow.AddChild(CreateItemSlot(ItemSlot.TPSlot, "TP", new Vector2(88, 56), true));
-		supportRow.AddChild(CreateItemSlot(ItemSlot.NeutralSlot, "NEUTRAL", new Vector2(88, 56), true));
-		supportRow.AddChild(CreateFlexibleSpacer());
+		// TP + Neutral + backpack label
+		var support = new HBoxContainer();
+		support.AddThemeConstantOverride("separation", 3);
+		content.AddChild(support);
 
-		content.AddChild(CreateSectionHeader("BACKPACK"));
+		support.AddChild(CreateItemSlot(ItemSlot.TPSlot, "TP", new Vector2(42, 28), true));
+		support.AddChild(CreateItemSlot(ItemSlot.NeutralSlot, "N", new Vector2(42, 28), true));
 
-		var backpackRow = new HBoxContainer();
-		backpackRow.AddThemeConstantOverride("separation", 8);
-		content.AddChild(backpackRow);
-		backpackRow.AddChild(CreateItemSlot(ItemSlot.Backpack1, "B1", new Vector2(88, 46), true));
-		backpackRow.AddChild(CreateItemSlot(ItemSlot.Backpack2, "B2", new Vector2(88, 46), true));
-		backpackRow.AddChild(CreateItemSlot(ItemSlot.Backpack3, "B3", new Vector2(88, 46), true));
+		var bpLabel = CreateLabel("BP", 8, new Color(0.65f, 0.65f, 0.62f));
+		support.AddChild(bpLabel);
+
+		var bpRow = new HBoxContainer();
+		bpRow.AddThemeConstantOverride("separation", 2);
+		content.AddChild(bpRow);
+		bpRow.AddChild(CreateItemSlot(ItemSlot.Backpack1, "7", new Vector2(BackpackSlotSize, 26), true));
+		bpRow.AddChild(CreateItemSlot(ItemSlot.Backpack2, "8", new Vector2(BackpackSlotSize, 26), true));
+		bpRow.AddChild(CreateItemSlot(ItemSlot.Backpack3, "9", new Vector2(BackpackSlotSize, 26), true));
 	}
 
 	Control CreateItemSlot(ItemSlot slot, string emptyLabel, Vector2 size, bool dimmed)
@@ -1123,9 +1395,9 @@ public partial class GameHUD : CanvasLayer
 			_hpBar.Value = observed.CurrentHealth;
 		}
 		if (_hpText != null)
-			_hpText.Text = $"HP: {(int)observed.CurrentHealth} / {(int)observed.MaxHealth}";
+			_hpText.Text = $"{(int)observed.CurrentHealth}";
 		if (_mpText != null)
-			_mpText.Text = $"MP: {(int)observed.CurrentMana} / {(int)observed.MaxMana}";
+			_mpText.Text = $"{(int)observed.CurrentMana}";
 	}
 
 	void UpdateObservedStatusEffects()
@@ -1181,8 +1453,8 @@ public partial class GameHUD : CanvasLayer
 		if (_buffEffectsRow == null || _debuffEffectsRow == null || _overlayStatusEffectsRow == null)
 			return;
 
-		RebuildStatusEffectsRow(_buffEffectsRow, buffs, "BUFF", false);
-		RebuildStatusEffectsRow(_debuffEffectsRow, debuffs, "DEBUFF", false);
+		RebuildStatusEffectsRow(_buffEffectsRow, buffs, "BUFF", true);   // compact for the tight Dota-style bar
+		RebuildStatusEffectsRow(_debuffEffectsRow, debuffs, "DEBUFF", true);
 		var combined = new List<CombatEntity.VisibleStatusEffect>(debuffs.Length + buffs.Length);
 		combined.AddRange(debuffs);
 		combined.AddRange(buffs);
@@ -1209,9 +1481,9 @@ public partial class GameHUD : CanvasLayer
 		panel.AddThemeStyleboxOverride("panel", MakePanelStyle(
 			new Color(effect.Color.R * 0.16f, effect.Color.G * 0.16f, effect.Color.B * 0.16f, 0.94f),
 			new Color(effect.Color.R, effect.Color.G, effect.Color.B, 0.85f),
-			compact ? 9 : 8, compact ? 9 : 8, compact ? 9 : 8, compact ? 9 : 8,
-			compact ? 2 : 1, compact ? 2 : 1, compact ? 2 : 1, compact ? 2 : 1,
-			compact ? 8 : 6, compact ? 5 : 4, compact ? 8 : 6, compact ? 5 : 4));
+			compact ? 5 : 8, compact ? 5 : 8, compact ? 5 : 8, compact ? 5 : 8,
+			compact ? 1 : 1, compact ? 1 : 1, compact ? 1 : 1, compact ? 1 : 1,
+			compact ? 4 : 6, compact ? 3 : 4, compact ? 4 : 6, compact ? 3 : 4));
 
 		string timeSuffix = float.IsInfinity(effect.RemainingTime) ? "" : compact
 			? $" {effect.RemainingTime:0.0}"
@@ -1219,7 +1491,7 @@ public partial class GameHUD : CanvasLayer
 		string text = compact
 			? $"{effect.Label}{timeSuffix}"
 			: $"{prefix} {effect.Label}{timeSuffix}";
-		var label = CreateLabel(text, compact ? 13 : 11, Colors.White);
+		var label = CreateLabel(text, compact ? 9 : 11, Colors.White);
 		label.HorizontalAlignment = HorizontalAlignment.Center;
 		panel.AddChild(label);
 		return panel;
@@ -1241,13 +1513,13 @@ public partial class GameHUD : CanvasLayer
 	Control CreateOverlayStatusIcon(CombatEntity.VisibleStatusEffect effect)
 	{
 		var panel = new PanelContainer();
-		panel.CustomMinimumSize = new Vector2(34, 34);
+		panel.CustomMinimumSize = new Vector2(22, 22);   // smaller for compact Dota-style bar
 		panel.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
 		panel.AddThemeStyleboxOverride("panel", MakePanelStyle(
 			new Color(effect.Color.R * 0.14f, effect.Color.G * 0.14f, effect.Color.B * 0.14f, 0.96f),
 			new Color(effect.Color.R, effect.Color.G, effect.Color.B, 0.95f),
-			6, 6, 6, 6,
-			2, 2, 2, 2,
+			4, 4, 4, 4,
+			1, 1, 1, 1,
 			0, 0, 0, 0));
 
 		var icon = new TextureRect();
@@ -1343,13 +1615,10 @@ public partial class GameHUD : CanvasLayer
 
 		_portraitModelRoot = scene.Instantiate<Node3D>();
 		_portraitModelRoot.Name = "PortraitModel";
-		_portraitModelRoot.Scale = Vector3.One * (hero.Definition.ModelScale * 0.92f);
-		_portraitModelRoot.Position = hero.Definition.ModelOffset + hero.Definition.PortraitSettings.ModelOffset - new Vector3(0f, hero.Definition.CollisionHeight * 0.52f, 0f);
-		_portraitModelRoot.RotationDegrees = hero.Definition.ModelRotationDegrees;
 		_portraitSceneRoot.AddChild(_portraitModelRoot);
-
-		PlayPortraitAnimation(_portraitModelRoot, hero.Definition.IdleAnimations);
-		FitPortraitCamera(hero.Definition, _portraitModelRoot, hero.Definition.CollisionHeight);
+		HeroPortraitRig.ApplyTransform(_portraitModelRoot, hero.Definition);
+		HeroPortraitRig.PlayAnimation(_portraitModelRoot, hero.Definition.IdleAnimations);
+		HeroPortraitRig.FitCamera(_portraitCamera, hero.Definition, _portraitModelRoot);
 		_portraitModelKey = portraitKey;
 		_portraitSpinAngle = 0f;
 		return true;
@@ -1542,7 +1811,7 @@ public partial class GameHUD : CanvasLayer
 			if (_levelLabel != null)
 				_levelLabel.Text = observed is TowerController tower
 					? tower.TowerType.ToString().ToUpperInvariant()
-					: observed.GetType().Name.Replace("Controller", "").ToUpperInvariant();
+					: "UNIT";
 		}
 
 		if (_hero == null)
@@ -1590,7 +1859,7 @@ public partial class GameHUD : CanvasLayer
 	void UpdateLevel()
 	{
 		if (_levelLabel != null && _hero != null && (_observedEntity == null || _observedEntity == _hero))
-			_levelLabel.Text = $"LEVEL {_hero.Level}";
+			_levelLabel.Text = $"LV{_hero.Level}";
 	}
 
 	static string GetObservedDisplayName(CombatEntity entity)

@@ -243,6 +243,7 @@ public partial class GameScene : Node3D
 		AddChild(_hud);
 		_hud.ShopRequested += () => _shop?.Toggle();
 		_hud.ItemSlotRequested += OnHudItemSlotRequested;
+		_hud.HeroPortraitPressed += OnHeroPortraitPressed;
 		if (_playerHero != null)
 			_hud.SetHero(_playerHero);
 	}
@@ -456,6 +457,15 @@ public partial class GameScene : Node3D
 	void OnHudItemSlotRequested(int slot)
 	{
 		UseItemSlot((ItemSlot)slot);
+	}
+
+	void OnHeroPortraitPressed()
+	{
+		// Dota-like: clicking your own portrait centers the camera on you
+		if (_camera != null && _playerHero != null)
+		{
+			_camera.CenterOnHero();
+		}
 	}
 
 	void UseItemSlot(ItemSlot slot)

@@ -9,7 +9,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build",
-      "program": "${env:GODOT4}",
+      "program": "${config:godotTools.editorPath.godot4}",
       "args": ["--path", "${workspaceFolder}"],
       "cwd": "${workspaceFolder}",
       "console": "internalConsole",

@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 using System.Linq;
 using AetherSurge.Core;
 using AetherSurge.Heroes;
@@ -10,11 +11,14 @@ public partial class HeroSelectUI : Control
     HeroDefinition[] _heroes = System.Array.Empty<HeroDefinition>();
     HeroDefinition? _selectedHero;
     VBoxContainer? _detailsPanel;
+    HeroLivePortraitView? _detailPortrait;
     Label? _heroNameLabel;
     Label? _heroTitleLabel;
     RichTextLabel? _heroDescriptionLabel;
     Label? _heroRolesLabel;
     Button? _lockInButton;
+    readonly Dictionary<string, PanelContainer> _heroCards = new();
+    readonly Dictionary<string, HeroLivePortraitView> _cardPortraits = new();
 
     public override void _Ready()
     {
@@ -26,6 +30,7 @@ public partial class HeroSelectUI : Control
 
         BuildUi();
         RefreshDetails();
+        UpdateCardSelectionStyles();
     }
 
     void BuildUi()
@@ -67,9 +72,19 @@ public partial class HeroSelectUI : Control
         left.AddChild(CreateHeroGrid());
 
         _detailsPanel = new VBoxContainer();
-        _detailsPanel.CustomMinimumSize = new Vector2(380, 0);
+        _detailsPanel.CustomMinimumSize = new Vector2(420, 0);
         _detailsPanel.AddThemeConstantOverride("separation", 16);
         layout.AddChild(WrapPanel(_detailsPanel, new Color(0.10f, 0.11f, 0.16f, 0.96f), 18));
+
+        _detailPortrait = new HeroLivePortraitView
+        {
+            CustomMinimumSize = new Vector2(0, 360),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            ViewportPixelSize = 512,
+            SpinEnabled = true,
+            SpinSpeedDegrees = 12f
+        };
+        _detailsPanel.AddChild(WrapPanel(_detailPortrait, new Color(0.06f, 0.07f, 0.10f, 1f), 14));
 
         _heroNameLabel = CreateLabel("", 36, new Color(0.92f, 0.96f, 1f, 1f));
         _detailsPanel.AddChild(_heroNameLabel);
@@ -122,13 +137,15 @@ public partial class HeroSelectUI : Control
 
         var grid = new GridContainer
         {
-            Columns = 3,
+            Columns = 2,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ExpandFill
         };
         grid.AddThemeConstantOverride("h_separation", 12);
         grid.AddThemeConstantOverride("v_separation", 12);
 
+        _heroCards.Clear();
+        _cardPortraits.Clear();
         foreach (HeroDefinition hero in _heroes)
             grid.AddChild(CreateHeroCard(hero));
 
@@ -136,52 +153,94 @@ public partial class HeroSelectUI : Control
         return panel;
     }
 
-    Button CreateHeroCard(HeroDefinition hero)
+    Control CreateHeroCard(HeroDefinition hero)
     {
-        var button = new Button
+        var card = new PanelContainer
         {
-            Text = $"{hero.DisplayName}\n{hero.Title}",
-            ClipText = true,
-            CustomMinimumSize = new Vector2(0, 120),
-            Alignment = HorizontalAlignment.Left,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+            CustomMinimumSize = new Vector2(220, 0),
+            MouseFilter = MouseFilterEnum.Stop
+        };
+        ApplyCardStyle(card, hero == _selectedHero);
+        _heroCards[hero.HeroId] = card;
+
+        var content = new VBoxContainer();
+        content.AddThemeConstantOverride("separation", 8);
+        content.MouseFilter = MouseFilterEnum.Ignore;
+        card.AddChild(content);
+
+        var portrait = new HeroLivePortraitView
+        {
+            CustomMinimumSize = new Vector2(0, 150),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            ViewportPixelSize = 256,
+            SpinEnabled = true,
+            SpinSpeedDegrees = hero == _selectedHero ? 10f : 4f
+        };
+        portrait.SetHero(hero);
+        content.AddChild(portrait);
+        _cardPortraits[hero.HeroId] = portrait;
+
+        var nameLabel = CreateLabel(hero.DisplayName, 18, Colors.White);
+        nameLabel.MouseFilter = MouseFilterEnum.Ignore;
+        content.AddChild(nameLabel);
+
+        var titleLabel = CreateLabel(hero.Title, 13, new Color(0.72f, 0.78f, 0.88f, 1f));
+        titleLabel.MouseFilter = MouseFilterEnum.Ignore;
+        content.AddChild(titleLabel);
+
+        card.GuiInput += inputEvent =>
+        {
+            if (inputEvent is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                SelectHero(hero);
         };
 
-        var normal = new StyleBoxFlat
+        return card;
+    }
+
+    void SelectHero(HeroDefinition hero)
+    {
+        if (_selectedHero?.HeroId == hero.HeroId)
+            return;
+
+        _selectedHero = hero;
+        UpdateCardSelectionStyles();
+        RefreshDetails();
+    }
+
+    void UpdateCardSelectionStyles()
+    {
+        foreach (HeroDefinition hero in _heroes)
         {
-            BgColor = hero == _selectedHero ? new Color(0.62f, 0.20f, 0.14f, 1f) : new Color(0.14f, 0.16f, 0.22f, 1f),
+            if (!_heroCards.TryGetValue(hero.HeroId, out PanelContainer? card))
+                continue;
+
+            ApplyCardStyle(card, hero == _selectedHero);
+
+            if (_cardPortraits.TryGetValue(hero.HeroId, out HeroLivePortraitView? portrait))
+                portrait.SpinSpeedDegrees = hero == _selectedHero ? 10f : 4f;
+        }
+    }
+
+    static void ApplyCardStyle(PanelContainer card, bool selected)
+    {
+        var style = new StyleBoxFlat
+        {
+            BgColor = selected ? new Color(0.62f, 0.20f, 0.14f, 1f) : new Color(0.14f, 0.16f, 0.22f, 1f),
             CornerRadiusTopLeft = 12,
             CornerRadiusTopRight = 12,
             CornerRadiusBottomLeft = 12,
             CornerRadiusBottomRight = 12,
-            ContentMarginLeft = 18,
-            ContentMarginTop = 16,
-            ContentMarginRight = 18,
-            ContentMarginBottom = 16,
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            BorderColor = hero == _selectedHero ? new Color(1f, 0.72f, 0.46f, 1f) : new Color(0.26f, 0.30f, 0.38f, 1f)
+            ContentMarginLeft = 12,
+            ContentMarginTop = 12,
+            ContentMarginRight = 12,
+            ContentMarginBottom = 12,
+            BorderWidthLeft = 2,
+            BorderWidthTop = 2,
+            BorderWidthRight = 2,
+            BorderWidthBottom = 2,
+            BorderColor = selected ? new Color(1f, 0.72f, 0.46f, 1f) : new Color(0.26f, 0.30f, 0.38f, 1f)
         };
-        button.AddThemeStyleboxOverride("normal", normal);
-
-        var hover = (StyleBoxFlat)normal.Duplicate();
-        hover.BgColor = normal.BgColor.Lightened(0.12f);
-        button.AddThemeStyleboxOverride("hover", hover);
-
-        var pressed = (StyleBoxFlat)normal.Duplicate();
-        pressed.BgColor = normal.BgColor.Darkened(0.08f);
-        button.AddThemeStyleboxOverride("pressed", pressed);
-
-        button.AddThemeFontSizeOverride("font_size", 18);
-        button.AddThemeColorOverride("font_color", Colors.White);
-        button.Pressed += () =>
-        {
-            _selectedHero = hero;
-            RebuildUi();
-        };
-        return button;
+        card.AddThemeStyleboxOverride("panel", style);
     }
 
     PanelContainer WrapPanel(Control child, Color background, int radius)
@@ -229,6 +288,8 @@ public partial class HeroSelectUI : Control
         if (_selectedHero == null)
             return;
 
+        _detailPortrait?.SetHero(_selectedHero);
+
         if (_heroNameLabel != null)
             _heroNameLabel.Text = _selectedHero.DisplayName;
         if (_heroTitleLabel != null)
@@ -239,18 +300,6 @@ public partial class HeroSelectUI : Control
             _heroDescriptionLabel.Text = _selectedHero.Description;
         if (_lockInButton != null)
             _lockInButton.Text = $"LOCK IN {_selectedHero.DisplayName.ToUpperInvariant()}";
-    }
-
-    void RebuildUi()
-    {
-        foreach (Node child in GetChildren().OfType<Node>().ToArray())
-        {
-            RemoveChild(child);
-            child.QueueFree();
-        }
-
-        BuildUi();
-        RefreshDetails();
     }
 
     void OnLockInPressed()

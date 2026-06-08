@@ -16,6 +16,8 @@ public partial class HeroDefinition : Resource
         public bool UseLivePortrait { get; set; } = true;
         public string TexturePath { get; set; } = "";
         public Vector3 ModelOffset { get; set; } = Vector3.Zero;
+        public Vector3 ModelRotationDegrees { get; set; } = Vector3.Zero;
+        public float ModelScaleMultiplier { get; set; } = 0.92f;
         public Vector3 CameraOffset { get; set; } = Vector3.Zero;
         public Vector3 LookAtOffset { get; set; } = Vector3.Zero;
         public float CameraFov { get; set; }

@@ -62,6 +62,8 @@
     "useLivePortrait": true,
     "texturePath": "",
     "modelOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "modelRotationDegrees": { "x": 0.0, "y": 0.0, "z": 0.0 },
+    "modelScaleMultiplier": 0.92,
     "cameraOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
     "lookAtOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
     "cameraFov": 0.0
