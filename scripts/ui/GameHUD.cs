@@ -1594,11 +1594,11 @@ public partial class GameHUD : CanvasLayer
 			return false;
 		}
 
-        if (!hero.Definition.PortraitSettings.UseLivePortrait)
-        {
-            ClearLivePortrait();
-            return false;
-        }
+		if (!hero.Definition.PortraitSettings.UseLivePortrait)
+		{
+			ClearLivePortrait();
+			return false;
+		}
 
 		string portraitKey = $"{hero.Definition.HeroId}:{hero.Definition.ModelPath}";
 		if (_portraitModelRoot != null && _portraitModelKey == portraitKey && IsInstanceValid(_portraitModelRoot))
@@ -1639,18 +1639,18 @@ public partial class GameHUD : CanvasLayer
 		if (_portraitCamera == null)
 			return;
 
-        var portraitSettings = definition.PortraitSettings;
-        bool hasCustomCamera = portraitSettings.CameraFov > 0f ||
-            portraitSettings.CameraOffset != Vector3.Zero ||
-            portraitSettings.LookAtOffset != Vector3.Zero;
+		var portraitSettings = definition.PortraitSettings;
+		bool hasCustomCamera = portraitSettings.CameraFov > 0f ||
+			portraitSettings.CameraOffset != Vector3.Zero ||
+			portraitSettings.LookAtOffset != Vector3.Zero;
 
-        if (hasCustomCamera)
-        {
-            _portraitCamera.Fov = portraitSettings.CameraFov > 0f ? portraitSettings.CameraFov : 14f;
-            _portraitCamera.Position = portraitSettings.CameraOffset;
-            _portraitCamera.LookAt(portraitSettings.LookAtOffset, Vector3.Up);
-            return;
-        }
+		if (hasCustomCamera)
+		{
+			_portraitCamera.Fov = portraitSettings.CameraFov > 0f ? portraitSettings.CameraFov : 14f;
+			_portraitCamera.Position = portraitSettings.CameraOffset;
+			_portraitCamera.LookAt(portraitSettings.LookAtOffset, Vector3.Up);
+			return;
+		}
 
 		float targetHeight = Mathf.Max(1.2f, fallbackHeight);
 		if (TryGetPortraitBounds(modelRoot, out var bounds))

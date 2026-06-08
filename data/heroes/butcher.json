@@ -9,8 +9,8 @@
   "visuals": {
     "iconPath": "",
     "minimapIconPath": "",
-    "modelPath": "res://assets/units/heroes/Butcher of the Damned/Butcher of the Damned.glb",
-    "modelScale": 4.0,
+    "modelPath": "res://assets/units/heroes/ButcherMad/butcherMad.fbx",
+    "modelScale": 1.6,
     "modelOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
     "modelRotationDegrees": { "x": 0.0, "y": 180.0, "z": 0.0 },
     "spawnOffset": { "x": 0.0, "y": 0.0, "z": 0.0 },
@@ -62,35 +62,21 @@
     "cameraFov": 0.0
   },
   "animations": {
-    "idle": ["Armature|Running"],
-    "run": ["Armature|Right_Hand_Sword_Slash"],
-    "walk": ["Armature|"],
-    "jump": ["Armature|Basic_Jump"],
-    "landing": ["Armature|Fall3"],
-    "attack": [
-      "Armature|Basic_Jump",
-      "Armature|Breakdance_1990"
-    ],
-    "death": "Armature|Fall3",
-    "skill1": [
-      "Armature|Stand_Dodge"
-    ],
-    "skill2": [
-      "Armature|Zombie_Scream",
-      "Armature|Skill_03"
-    ],
-    "skill3": [
-      "Armature|Stand_Dodge",
-      "Armature|Idle"
-    ],
-    "ultimate": [
-      "Armature|Weapon_Combo_2",
-      "Armature|Zombie_Scream"
-    ],
-    "spawn": "Armature|Idle",
-    "recall": "Armature|Victory_Cheer",
-    "stun": "Armature|Stand_Dodge",
-    "taunt": "Armature|Victory_Cheer"
+    "idle": ["Skeleton|01_butcher_idle_01"],
+    "run": ["Skeleton|02_butcher_walk_01"],
+    "walk": ["Skeleton|02_butcher_walk_01"],
+    "jump": ["Skeleton|04_butcher_active_01"],
+    "landing": ["Skeleton|01_butcher_idle_01"],
+    "attack": ["Skeleton|03_butcher_attack_01"],
+    "death": "Skeleton|06_butcher_dead_01",
+    "skill1": ["Skeleton|04_butcher_active_01"],
+    "skill2": ["Skeleton|04_butcher_active_01"],
+    "skill3": ["Skeleton|05_butcher_passive_01"],
+    "ultimate": ["Skeleton|04_butcher_active_01"],
+    "spawn": "Skeleton|01_butcher_idle_01",
+    "recall": "Skeleton|01_butcher_idle_01",
+    "stun": "Skeleton|05_butcher_passive_01",
+    "taunt": "Skeleton|02_butcher_walk_01"
   },
   "audio": {
     "attack": [],

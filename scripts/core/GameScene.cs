@@ -53,6 +53,11 @@ public partial class GameScene : Node3D
 	// Cursor state for visual feedback
 	CombatEntity? _hoveredEntity;
     CombatEntity? _selectedEntity;
+
+    // Directional ability targeting (Dota-style: press key → show indicator → click to cast)
+    int _directionalTargetingIndex = -1;
+    Node3D? _directionalIndicator;
+    MeshInstance3D? _directionalLine;
     CanvasLayer? _preGameOverlay;
     Label? _preGameCountdownLabel;
     Label? _preGameSubtitleLabel;
@@ -307,6 +312,23 @@ public partial class GameScene : Node3D
         if (GameManager.Instance?.CurrentPhase != GamePhase.Playing)
             return;
 
+        // ── Directional targeting mode: intercept clicks before normal handling ──
+        if (_directionalTargetingIndex >= 0 && @event is InputEventMouseButton mbTarget && mbTarget.Pressed)
+        {
+            if (mbTarget.ButtonIndex == MouseButton.Left)
+            {
+                CommitDirectionalCast();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (mbTarget.ButtonIndex == MouseButton.Right)
+            {
+                CancelDirectionalTargeting();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
+
 		// ── Right-click: move / attack target ──
 		if (@event is InputEventMouseButton rmb &&
 			rmb.ButtonIndex == MouseButton.Right && rmb.Pressed)
@@ -413,10 +435,10 @@ public partial class GameScene : Node3D
 		}
 
 		// Abilities (Q, W, E, R)
-		if (key.PhysicalKeycode == Key.Q) { CastAbility(0); return; }
-		if (key.PhysicalKeycode == Key.W) { CastAbility(1); return; }
-		if (key.PhysicalKeycode == Key.E) { CastAbility(2); return; }
-		if (key.PhysicalKeycode == Key.R) { CastAbility(3); return; }
+		if (key.PhysicalKeycode == Key.Q) { TryActivateAbility(0); return; }
+		if (key.PhysicalKeycode == Key.W) { TryActivateAbility(1); return; }
+		if (key.PhysicalKeycode == Key.E) { TryActivateAbility(2); return; }
+		if (key.PhysicalKeycode == Key.R) { TryActivateAbility(3); return; }
 
 		// Shop (B)
 		if (key.PhysicalKeycode == Key.B) { _shop?.Toggle(); return; }
@@ -424,9 +446,12 @@ public partial class GameScene : Node3D
 		// Center hero (F1) — handled by camera's _UnhandledInput
 		// Scoreboard (Tab) — future feature
 
-		// Escape cancels attack-move mode
+		// Escape cancels attack-move mode and directional targeting
 		if (key.Keycode == Key.Escape)
+		{
 			_attackMoveMode = false;
+			CancelDirectionalTargeting();
+		}
 	}
 
 	bool TryHandleItemHotkey(InputEventKey key)
@@ -511,6 +536,134 @@ public partial class GameScene : Node3D
 			targetEntity = FindEnemyNearPoint(targetPos, 5f);
 
 		_playerHero.CastAbility(index, targetPos, targetEntity);
+	}
+
+	void TryActivateAbility(int index)
+	{
+		if (_playerHero == null) return;
+		var ability = _playerHero.GetAbility(index);
+		if (ability == null) return;
+
+		if (!ability.IsLearned)
+		{
+			_playerHero.LevelUpAbility(index);
+			return;
+		}
+
+		if (ability.TargetType == AbilityTargetType.Directional)
+		{
+			// Toggle off if same key pressed again
+			if (_directionalTargetingIndex == index)
+			{
+				CancelDirectionalTargeting();
+				return;
+			}
+			CancelDirectionalTargeting();
+			BeginDirectionalTargeting(index, ability.CastRange);
+		}
+		else
+		{
+			CastAbility(index);
+		}
+	}
+
+	void BeginDirectionalTargeting(int index, float castRange)
+	{
+		_directionalTargetingIndex = index;
+
+		_directionalIndicator = new Node3D { Name = "DirectionalRangeRing" };
+		AddChild(_directionalIndicator);
+
+		// Range ring at hero feet
+		var ringMesh = new MeshInstance3D();
+		var torus = new TorusMesh
+		{
+			InnerRadius = castRange - 0.2f,
+			OuterRadius = castRange + 0.2f,
+			Rings = 64,
+			RingSegments = 6
+		};
+		var ringMat = new StandardMaterial3D
+		{
+			AlbedoColor = new Color(1f, 0.45f, 0.1f, 0.45f),
+			EmissionEnabled = true,
+			Emission = new Color(1f, 0.45f, 0.1f),
+			EmissionEnergyMultiplier = 0.6f,
+			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+			Transparency = BaseMaterial3D.TransparencyEnum.Alpha
+		};
+		torus.Material = ringMat;
+		ringMesh.Mesh = torus;
+		ringMesh.RotationDegrees = new Vector3(90f, 0f, 0f);
+		_directionalIndicator.AddChild(ringMesh);
+
+		// Direction line (BoxMesh, Z = long axis = castRange length)
+		_directionalLine = new MeshInstance3D { Name = "HookDirectionLine", Mesh = new BoxMesh { Size = new Vector3(0.2f, 0.08f, castRange) } };
+		_directionalLine.MaterialOverride = new StandardMaterial3D
+		{
+			AlbedoColor = new Color(1f, 0.45f, 0.1f, 0.7f),
+			EmissionEnabled = true,
+			Emission = new Color(1f, 0.45f, 0.1f),
+			EmissionEnergyMultiplier = 1.4f,
+			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+			Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+			NoDepthTest = true
+		};
+		AddChild(_directionalLine);
+
+		UpdateDirectionalIndicator();
+	}
+
+	void UpdateDirectionalIndicator()
+	{
+		if (_playerHero == null || _camera == null || _directionalIndicator == null || _directionalLine == null)
+			return;
+
+		Vector3 heroPos = _playerHero.GlobalPosition + Vector3.Up * 0.1f;
+		_directionalIndicator.GlobalPosition = heroPos;
+
+		var mousePos = GetViewport().GetMousePosition();
+		var groundPos = _camera.ScreenToGround(mousePos);
+		if (groundPos == null) return;
+
+		Vector3 toMouse = groundPos.Value - _playerHero.GlobalPosition;
+		toMouse.Y = 0f;
+		if (toMouse.LengthSquared() < 0.001f) return;
+		Vector3 dir = toMouse.Normalized();
+
+		float castRange = _playerHero.GetAbility(_directionalTargetingIndex)?.CastRange ?? 10f;
+
+		// Box centered at midpoint, LookAt endpoint so -Z faces cast direction
+		Vector3 center = heroPos + dir * (castRange * 0.5f);
+		Vector3 endpoint = heroPos + dir * castRange;
+		_directionalLine.GlobalPosition = center;
+		if (!center.IsEqualApprox(endpoint))
+			_directionalLine.LookAt(endpoint, Vector3.Up);
+	}
+
+	void CommitDirectionalCast()
+	{
+		if (_playerHero == null || _camera == null || _directionalTargetingIndex < 0) return;
+
+		int index = _directionalTargetingIndex;
+		CancelDirectionalTargeting();
+
+		var mousePos = GetViewport().GetMousePosition();
+		var groundPos = _camera.ScreenToGround(mousePos);
+		Vector3 targetPos = groundPos ?? _playerHero.GlobalPosition + _playerHero.Transform.Basis.Z * 10f;
+
+		_playerHero.CastAbility(index, targetPos, null);
+	}
+
+	void CancelDirectionalTargeting()
+	{
+		_directionalTargetingIndex = -1;
+		if (_directionalIndicator != null && IsInstanceValid(_directionalIndicator))
+			_directionalIndicator.QueueFree();
+		if (_directionalLine != null && IsInstanceValid(_directionalLine))
+			_directionalLine.QueueFree();
+		_directionalIndicator = null;
+		_directionalLine = null;
 	}
 
 	CombatEntity? FindEnemyNearPoint(Vector3 point, float radius)
@@ -751,6 +904,9 @@ public partial class GameScene : Node3D
 
 	public override void _Process(double delta)
 	{
+		if (_directionalTargetingIndex >= 0)
+			UpdateDirectionalIndicator();
+
 		if (!_preGameActive)
 			return;
 

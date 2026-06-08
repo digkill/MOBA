@@ -60,8 +60,7 @@ public partial class HeroController : CombatEntity
     const float MagmaBurrowJumpDistanceStanding = 1.6f;
     const float MagmaBurrowJumpDuration = 0.36f;
     const string MagmaFloorVfxPath = "res://assets/units/heroes/Magma Lord/Magma Lava floor VFX - Animated.gltf";
-    const string ButcherHookPath = "res://assets/units/heroes/Butcher of the Damned/meat_hook.glb";
-    const string ButcherChainPath = "res://assets/units/heroes/Butcher of the Damned/tv_titans_chain.glb";
+    const string ButcherHookPath = "res://assets/units/heroes/ButcherMad/hook.glb";
 
     float _moveStuckTimer;
     float _activeMoveSpeedBurst;
@@ -136,6 +135,7 @@ public partial class HeroController : CombatEntity
         _modelRoot.Scale = Vector3.One * (Definition.ModelScale * ModelVisualScaleMultiplier);
         _modelRoot.Position = Definition.ModelOffset;
         _modelRoot.RotationDegrees = Definition.ModelRotationDegrees;
+        RemoveLightNodes(_modelRoot);
         AddChild(_modelRoot);
         AttachHeroWeaponOverrides(_modelRoot);
 
@@ -179,6 +179,14 @@ public partial class HeroController : CombatEntity
         return null;
     }
 
+    static void RemoveLightNodes(Node root)
+    {
+        foreach (Node child in root.GetChildren())
+            RemoveLightNodes(child);
+        if (root is Light3D)
+            root.QueueFree();
+    }
+
     void AttachHeroWeaponOverrides(Node3D modelRoot)
     {
         if (Definition?.HeroId != "butcher")
@@ -188,17 +196,16 @@ public partial class HeroController : CombatEntity
         if (skeleton == null)
             return;
 
-        var attachment = new BoneAttachment3D
-        {
-            Name = "ButcherLeftHandHook",
-            BoneName = "LeftHand",
-            Position = new Vector3(-0.02f, 0.18f, 0.07f),
-            RotationDegrees = new Vector3(16f, -34f, 98f),
-            Scale = Vector3.One * 0.22f
-        };
+        // Try the weapon socket bone; fall back to the hand bone if suffix was stripped on import
+        int boneIdx = skeleton.FindBone("fx_weapon_l_072");
+        if (boneIdx < 0) return;
+
+        var attachment = new BoneAttachment3D { Name = "ButcherLeftHandHook" };
         skeleton.AddChild(attachment);
+        // BoneName/BoneIdx must be set after entering the tree to take effect
+        attachment.BoneName = skeleton.GetBoneName(boneIdx);
+        attachment.BoneIdx = boneIdx;
         AddButcherHookAccessory(attachment);
-        AddButcherChainAccessory(attachment);
     }
 
     static Skeleton3D? FindSkeleton(Node root)
@@ -225,32 +232,13 @@ public partial class HeroController : CombatEntity
         var hookRoot = new Node3D
         {
             Name = "HookWeapon",
-            Position = new Vector3(0.08f, 0.10f, 0.02f),
-            RotationDegrees = new Vector3(8f, 76f, 96f),
-            Scale = Vector3.One * 0.28f
+            Scale = Vector3.One * 2f
         };
         hookRoot.AddChild(hookScene.Instantiate<Node3D>());
         attachment.AddChild(hookRoot);
     }
 
-    static void AddButcherChainAccessory(Node3D attachment)
-    {
-        var chainScene = LoadAccessoryScene(ButcherChainPath);
-        if (chainScene == null)
-            return;
-
-        var chainRoot = new Node3D
-        {
-            Name = "HookChain",
-            Position = new Vector3(0.20f, 0.03f, 0.01f),
-            RotationDegrees = new Vector3(0f, 86f, 88f),
-            Scale = Vector3.One * 0.16f
-        };
-        chainRoot.AddChild(chainScene.Instantiate<Node3D>());
-        attachment.AddChild(chainRoot);
-    }
-
-    static PackedScene? LoadAccessoryScene(string path)
+static PackedScene? LoadAccessoryScene(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || !ResourceLoader.Exists(path))
             return null;
