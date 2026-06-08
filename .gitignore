@@ -36,6 +36,7 @@ packages/
 # ── IDE / редакторы ─────────────────────────────────
 .vs/
 .idea/
+.vscode/settings.json
 *.sln.docstates
 *.VC.db
 *.VC.VC.opendb

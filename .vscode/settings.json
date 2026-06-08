@@ -1,5 +1,0 @@
-{
-  "dotnet.debug.justMyCode": true,
-  "csharp.debug.justMyCode": true,
-  "godotTools.editorPath.godot4": "/Applications/Godot_mono.app/Contents/MacOS/Godot"
-}
